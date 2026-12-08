@@ -94,6 +94,9 @@ node --test src/test/js/
 
 São cerca de 150 testes cobrindo GPS e detecção de desvio, instruções, cálculo de rota, busca, download offline, Service Worker e o servidor Java (com OSRM e Nominatim simulados). Os testes do servidor rodam depois de `mvn package`. A rota real da viagem (89,6 km, 2.418 coordenadas) é usada como dado de teste.
 
+## Infraestrutura
+- 🚧 Migração em andamento: OCI E2 (x86) → OCI A1 (ARM, 4 OCPU / 24 GB), com o mapa do Sudeste
+
 ## Próximos passos
 
 - [ ] OSRM da região Sudeste em produção
