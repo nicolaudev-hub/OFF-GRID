@@ -110,9 +110,3 @@
         max-height: 30vh;
     }
 }
-
-@media (max-width: 420px) {
-    .stats {
-        grid-template-columns: 1fr;
-    }
-}

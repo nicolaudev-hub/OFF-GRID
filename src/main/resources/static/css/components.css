@@ -20,6 +20,11 @@
     min-width: 0;
 }
 
+/* Conexão ocupa a linha inteira; distância e tempo ficam lado a lado. */
+.stat:first-child {
+    grid-column: 1 / -1;
+}
+
 .stat__label {
     font-size: 10.5px;
     color: var(--text-faint);

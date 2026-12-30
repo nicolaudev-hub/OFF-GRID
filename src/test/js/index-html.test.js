@@ -96,6 +96,15 @@ test('sem trajetos fixos: só a rota até o destino escolhido', () => {
     assert.match(APP, /navegacaoGPS\.definirRota\(/);
 });
 
+test('index.html: a escolha do destino vem antes dos cartões e do status', () => {
+    // No celular o painel lateral mostra só o começo: o destino precisa estar nele.
+    const destino = HTML.indexOf('id="titulo-destino"');
+    assert.ok(destino > 0);
+    for (const depois of ['class="stats"', 'id="status"', 'id="btn-gps"', 'id="steps-wrap"']) {
+        assert.ok(destino < HTML.indexOf(depois), depois);
+    }
+});
+
 test('index.html: IDs únicos', () => {
     const ids = [...HTML.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
     const repetidos = ids.filter((id, i) => ids.indexOf(id) !== i);
