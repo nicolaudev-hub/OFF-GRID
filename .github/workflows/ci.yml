@@ -22,5 +22,14 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Compilar e testar
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Compilar
         run: mvn --batch-mode --no-transfer-progress verify
+
+      # Depois do Maven: os testes do servidor usam target/classes.
+      - name: Testar (JavaScript e servidor)
+        run: node --test src/test/js/*.test.js
