@@ -15,8 +15,10 @@
  */
 'use strict';
 
-const VERSAO_APP = '10';
+const VERSAO_APP = '11';
 const VERSAO_TILES = '5ca315088105b9b6';
+// Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
+// mapa offline que já baixaram.
 const PREFIXO_CACHE = 'ibitipoca-';
 const CACHE_APP = PREFIXO_CACHE + 'app-v' + VERSAO_APP + '-' + VERSAO_TILES;
 const CACHE_TILES = PREFIXO_CACHE + 'tiles-' + VERSAO_TILES;

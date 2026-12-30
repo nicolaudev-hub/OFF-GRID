@@ -31,7 +31,7 @@ import java.util.Map;
 public final class BuscaNominatim {
 
     static final String USER_AGENT =
-            "OffGrid/0.2 (+https://github.com/nicolaudev-hub/projeto-ibitipoca)";
+            "OffGrid/0.2 (+https://github.com/nicolaudev-hub/OFF-GRID)";
 
     // Caixa da região Sudeste no formato do Nominatim: oeste,norte,leste,sul.
     static final String VIEWBOX_SUDESTE = "-53.11,-14.23,-39.67,-25.32";

@@ -105,6 +105,15 @@ test('index.html: a escolha do destino vem antes dos cartões e do status', () =
     }
 });
 
+test('marca: OffGrid na página, sem perder o mapa já baixado nos aparelhos', () => {
+    assert.match(HTML, /<title>OffGrid · /);
+    assert.match(HTML, /class="brand__title">OffGrid</);
+    assert.doesNotMatch(HTML.replace(/<!--[\s\S]*?-->/g, ''), /Ibitipoca/i);
+    // Outro prefixo criaria caches novos e deixaria os tiles baixados para trás.
+    assert.match(ler('sw.js'), /PREFIXO_CACHE = 'ibitipoca-'/);
+    assert.match(ler(path.join('js', 'download-mapa.js')), /'ibitipoca-tiles-'/);
+});
+
 test('index.html: IDs únicos', () => {
     const ids = [...HTML.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
     const repetidos = ids.filter((id, i) => ids.indexOf(id) !== i);
