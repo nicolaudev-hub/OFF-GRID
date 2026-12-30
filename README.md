@@ -89,7 +89,7 @@ Abra `http://localhost:8080/`. Variáveis de ambiente opcionais: `PORT` (padrão
 ## Testes
 
 ```bash
-node --test src/test/js/
+node --test src/test/js/*.test.js
 ```
 
 São cerca de 150 testes cobrindo GPS e detecção de desvio, instruções, cálculo de rota, busca, download offline, Service Worker e o servidor Java (com OSRM e Nominatim simulados). Os testes do servidor rodam depois de `mvn package`. A rota real da viagem (89,6 km, 2.418 coordenadas) é usada como dado de teste.
