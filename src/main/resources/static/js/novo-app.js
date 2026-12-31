@@ -475,6 +475,11 @@
         // o GPS até a pessoa tocar em "Centralizar" (ou "Localização").
         if (e.estado === 'pronta' && e.recalculadaAgora && navegacaoGPS) {
             navegacaoGPS.pararDeSeguir();
+            // No celular, o painel dá lugar ao mapa e às instruções.
+            if (App.sidebar.empilhado() && App.estado.pontos.length) {
+                App.sidebar.recolher(true);
+                mapa.fitBounds(L.latLngBounds(App.estado.pontos), { padding: [30, 30] });
+            }
         }
     }
 
@@ -540,18 +545,28 @@
     });
 
     // "Escolher no mapa": o próximo toque no mapa define o destino.
+    // No celular o painel recolhe enquanto isso, para o mapa ocupar a tela.
+    const dicaMapa = $('dica-mapa');
     let escolhendoNoMapa = false;
     function definirModoMapa(ligado) {
+        if (ligado !== escolhendoNoMapa && App.sidebar.empilhado()) {
+            App.sidebar.recolher(ligado);
+        }
+        dicaMapa.hidden = !ligado;
         escolhendoNoMapa = ligado;
         botaoEscolherNoMapa.setAttribute('aria-pressed', String(ligado));
         botaoEscolherNoMapa.classList.toggle('btn--active', ligado);
         botaoEscolherNoMapa.textContent = ligado
-            ? 'Toque no mapa para marcar o destino (cancelar)'
+            ? 'Cancelar escolha no mapa'
             : 'Escolher no mapa';
         document.body.classList.toggle('escolhendo-destino', ligado);
     }
 
     botaoEscolherNoMapa.addEventListener('click', () => definirModoMapa(!escolhendoNoMapa));
+    $('dica-mapa-cancelar').addEventListener('click', () => {
+        definirModoMapa(false);
+        botaoEscolherNoMapa.focus();
+    });
 
     mapa.on('click', evento => {
         if (!escolhendoNoMapa) return;
