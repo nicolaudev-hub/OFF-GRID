@@ -436,7 +436,7 @@
                         salto = null;
                         return guardar(resumo('fora-da-rota', false, {
                             mensagem: 'Você parece estar fora desta rota. ' +
-                                'A última instrução foi mantida; a rota não é recalculada.'
+                                'A última instrução foi mantida.'
                         }));
                     }
                     // Salto do GPS: só reposiciona se as leituras concordarem.

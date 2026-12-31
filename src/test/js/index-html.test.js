@@ -168,6 +168,16 @@ test('mapa de fundo: avisa fora da área coberta, sem texto técnico no status',
     assert.doesNotMatch(APP, /tile\(s\) do mapa|local carregado \(versão/);
 });
 
+test('fora da rota: o recálculo aparece no painel de instruções, sempre visível', () => {
+    const instrucoes = HTML.slice(HTML.indexOf('id="painel-instrucoes"'), HTML.indexOf('id="mapa"'));
+    assert.match(instrucoes, /id="instr-recalculo"[^>]*hidden/);
+    assert.match(instrucoes, /id="instr-recalcular"/);
+    assert.match(APP, /mostrarRecalculo\(Boolean\(r\) && r\.estado === 'fora-da-rota'\)/);
+    // Só recalcula quando a pessoa pede: nada automático dirigindo.
+    assert.equal((APP.match(/rotaDestino\.calcular\(\)/g) || []).length, 2);
+    assert.doesNotMatch(ler(path.join('js', 'instrucoes.js')), /não é recalculada/);
+});
+
 test('index.html: IDs únicos', () => {
     const ids = [...HTML.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
     const repetidos = ids.filter((id, i) => ids.indexOf(id) !== i);

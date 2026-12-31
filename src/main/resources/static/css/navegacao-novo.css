@@ -56,10 +56,22 @@
 }
 .instr-texto { margin-top: 2px; font-size: 17px; font-weight: 700; line-height: 1.3; }
 .instr-detalhe { margin-top: 4px; font-size: 13px; color: var(--text-dim); }
-.instr-detalhe span + span::before { content: " · "; }
+/* O separador só aparece entre dois valores preenchidos. */
+.instr-detalhe span:not(:empty) + span:not(:empty)::before { content: " · "; }
 .instr-seguinte, .instr-aviso { margin-top: 3px; font-size: 12.5px; color: var(--text-dim); }
 .instr-aviso { color: var(--warn); }
 .instr-aviso:empty, .instr-seguinte:empty { display: none; }
+.instr-recalculo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+}
+/* Alvo de toque confortável para uso no carro (com o veículo parado). */
+.instr-recalculo .btn { flex: 0 0 auto; min-height: 44px; }
 
 .visualmente-oculto {
     position: absolute;
