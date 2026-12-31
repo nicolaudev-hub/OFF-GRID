@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const VERSAO_APP = '12';
+const VERSAO_APP = '13';
 const VERSAO_TILES = '5ca315088105b9b6';
 // Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
 // mapa offline que já baixaram.
