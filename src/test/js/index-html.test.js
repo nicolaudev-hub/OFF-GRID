@@ -162,8 +162,8 @@ test('painel: só recolhe sozinho em tela estreita, no mesmo limite do CSS', () 
 
 test('mapa de fundo: avisa fora da área coberta, sem texto técnico no status', () => {
     assert.match(HTML, /id="aviso-sem-mapa"[^>]*hidden/);
-    assert.match(APP, /mapa\.on\('moveend', atualizarAvisoSemMapa\)/);
-    // A cobertura vem do manifesto, então acompanha qualquer mapa novo.
+    // Quem sabe o que o fundo cobre é mapa-fundo.js; a página só mostra.
+    assert.match(APP, /avisoSemMapa\.hidden = s\.tipo === 'nenhum' \|\| s\.cobreCentro/);
     assert.match(APP, /manifesto\.limites/);
     assert.doesNotMatch(APP, /tile\(s\) do mapa|local carregado \(versão/);
 });

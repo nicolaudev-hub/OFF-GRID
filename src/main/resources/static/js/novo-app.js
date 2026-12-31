@@ -1,7 +1,7 @@
 /**
  * OffGrid — ligação da interface (index.html) à navegação
  *
- * - um único mapa Leaflet, com os tiles locais de ./tiles/;
+ * - um único mapa Leaflet; o fundo (vetorial ou PNG) é de mapa-fundo.js;
  * - um único watchPosition, o de NavegacaoGPS (navegacao.js), iniciado sem
  *   rota; a rota até o destino entra com definirRota() quando é calculada;
  * - destino livre: busca (busca-destino.js) ou toque no mapa, rota da
@@ -89,21 +89,32 @@
         }).observe(mapa.getContainer());
     }
 
-    // As rotas cobrem todo o Sudeste, mas o mapa de fundo só parte dele.
-    // Fora da cobertura o fundo fica vazio: sem aviso, parece defeito.
+    // Mapa vetorial de todo o Sudeste com internet; PNG da região da primeira
+    // viagem como reserva offline (mapa-fundo.js). Fora da cobertura o fundo
+    // fica vazio: sem aviso, parece defeito.
     const avisoSemMapa = $('aviso-sem-mapa');
     let coberturaMapa = null;
 
-    function atualizarAvisoSemMapa() {
-        avisoSemMapa.hidden = !coberturaMapa || coberturaMapa.contains(mapa.getCenter());
-    }
+    const fundo = window.MapaFundo.criar({
+        mapa: mapa,
+        obterTema: () => document.body.classList.contains('light') ? 'claro' : 'escuro',
+        aoMudar: s => {
+            avisoSemMapa.hidden = s.tipo === 'nenhum' || s.cobreCentro;
+            avisoSemMapa.textContent = s.semRede
+                ? 'Sem internet, o mapa de fundo não cobre esta área. ' +
+                    'A rota e o GPS continuam funcionando.'
+                : 'Sem mapa de fundo nesta área. A rota e o GPS continuam funcionando.';
+        }
+    });
+    App.fundo = fundo;
+    // Depois do carregamento, para não competir com o GPS e a rota.
+    window.addEventListener('load', () => fundo.iniciar());
 
+    // O que a rota perde sem internet: só o PNG pode ser baixado.
     function rotaSaiDoMapa(coordenadas) {
         return Boolean(coberturaMapa) &&
             coordenadas.some(([lon, lat]) => !coberturaMapa.contains([lat, lon]));
     }
-
-    mapa.on('moveend', atualizarAvisoSemMapa);
 
     // Tiles PNG gerados por scripts/gerar-tiles.mjs e servidos pela aplicação.
     fetch('./tiles/manifesto.json')
@@ -115,7 +126,6 @@
             const [oeste, sul, leste, norte] = manifesto.limites;
             const cobertura = L.latLngBounds([sul, oeste], [norte, leste]);
             coberturaMapa = cobertura;
-            atualizarAvisoSemMapa();
             atualizarDetalheRota();
 
             // Um tile de 512 px no zoom z equivale ao zoom z + 1 do Leaflet.
@@ -132,7 +142,7 @@
                 mensagemMapa = 'Parte do mapa de fundo não carregou.';
                 atualizarStatus();
             });
-            camadaMapa.addTo(mapa);
+            fundo.definirPng(camadaMapa, cobertura);
         })
         .catch(erro => {
             console.error('Erro ao preparar o mapa de fundo:', erro);
@@ -445,8 +455,8 @@
         }
         if (!rota.etapas.length) texto += ' Esta rota não tem etapas de navegação.';
         if (rotaSaiDoMapa(rota.coordenadas)) {
-            texto += ' Parte do trajeto fica fora do mapa de fundo; a linha da rota, ' +
-                'sua posição e as instruções continuam funcionando.';
+            texto += ' Sem internet, parte do trajeto fica sem mapa de fundo; a linha da ' +
+                'rota, sua posição e as instruções continuam funcionando.';
         }
         return texto;
     }

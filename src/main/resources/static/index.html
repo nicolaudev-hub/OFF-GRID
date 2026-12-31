@@ -154,8 +154,8 @@
         </section>
 
         <p class="note">
-            A rota e o mapa de fundo (até o zoom 12 dos dados) são servidos pela
-            aplicação. O mapa acompanha sua posição; arraste para explorar e use
+            Com internet, o mapa de fundo cobre todo o Sudeste; sem internet, só a
+            região baixada em "Mapa offline". O mapa acompanha sua posição; arraste para explorar e use
             "Localização" para voltar a seguir. Tocar numa instrução mostra o
             ponto no mapa. O GPS exige HTTPS no celular.
         </p>
@@ -202,6 +202,9 @@
 <script src="./js/busca-destino.js"></script>
 <script src="./js/registro-sw.js"></script>
 <script src="./js/download-mapa.js"></script>
+<!-- Mapa de fundo; as bibliotecas de ./maplibre/ entram depois, sob demanda -->
+<script src="./js/estilo-mapa.js"></script>
+<script src="./js/mapa-fundo.js"></script>
 <!-- Visual novo: só os módulos que não criam mapa nem GPS -->
 <script src="./js/config.js"></script>
 <script src="./js/util.js"></script>

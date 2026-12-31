@@ -1,1 +1,4 @@
 leaflet/** linguist-vendored
+src/main/resources/static/maplibre/** linguist-vendored
+src/main/resources/static/maplibre/*.js -text
+*.pbf binary
