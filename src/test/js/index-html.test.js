@@ -119,7 +119,7 @@ test('marca: OffGrid na página, sem perder o mapa já baixado nos aparelhos', (
 function criarPainel(telaEstreita) {
     const classes = new Set();
     const foco = { atual: { closest: () => null } };
-    const botao = { atributos: {}, setAttribute(n, v) { this.atributos[n] = v; }, focus() { foco.atual = this; } };
+    const botao = { atributos: {}, closest: () => ({}), setAttribute(n, v) { this.atributos[n] = v; }, focus() { foco.atual = this; } };
     const chamadas = [];
     const contexto = {
         document: { get activeElement() { return foco.atual; } },
