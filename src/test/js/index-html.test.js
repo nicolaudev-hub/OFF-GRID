@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const STATIC = path.join(__dirname, '..', '..', 'main', 'resources', 'static');
 const ler = arquivo => fs.readFileSync(path.join(STATIC, arquivo), 'utf8');
@@ -112,6 +113,51 @@ test('marca: OffGrid na página, sem perder o mapa já baixado nos aparelhos', (
     // Outro prefixo criaria caches novos e deixaria os tiles baixados para trás.
     assert.match(ler('sw.js'), /PREFIXO_CACHE = 'ibitipoca-'/);
     assert.match(ler(path.join('js', 'download-mapa.js')), /'ibitipoca-tiles-'/);
+});
+
+// Painel com DOM mínimo: só o que App.sidebar.recolher() usa.
+function criarPainel(telaEstreita) {
+    const classes = new Set();
+    const foco = { atual: { closest: () => null } };
+    const botao = { atributos: {}, closest: () => ({}), setAttribute(n, v) { this.atributos[n] = v; }, focus() { foco.atual = this; } };
+    const chamadas = [];
+    const contexto = {
+        document: { get activeElement() { return foco.atual; } },
+        getComputedStyle: () => ({}),
+        App: {
+            dom: {
+                app: { classList: { toggle: (c, ligar) => ligar ? classes.add(c) : classes.delete(c) } },
+                sidebar: { contains: () => true },
+                btnToggle: botao
+            },
+            estado: { mapa: { invalidateSize: () => chamadas.push('invalidateSize') } }
+        }
+    };
+    contexto.window = { matchMedia: consulta => ({ matches: telaEstreita, consulta: consulta }) };
+    vm.runInNewContext(ler(path.join('js', 'sidebar.js')), contexto);
+    return { App: contexto.App, classes, botao, foco, chamadas };
+}
+
+test('painel: recolher atualiza classe, aria-expanded, foco e tamanho do mapa', () => {
+    const p = criarPainel(true);
+    p.App.sidebar.recolher(true);
+    assert.ok(p.classes.has('sidebar-collapsed'));
+    assert.equal(p.botao.atributos['aria-expanded'], 'false');
+    assert.equal(p.foco.atual, p.botao, 'o foco não pode ficar em elemento escondido');
+    assert.deepEqual(p.chamadas, ['invalidateSize']);
+    p.App.sidebar.recolher(false);
+    assert.ok(!p.classes.has('sidebar-collapsed'));
+    assert.equal(p.botao.atributos['aria-expanded'], 'true');
+});
+
+test('painel: só recolhe sozinho em tela estreita, no mesmo limite do CSS', () => {
+    assert.equal(criarPainel(true).App.sidebar.empilhado(), true);
+    assert.equal(criarPainel(false).App.sidebar.empilhado(), false);
+    assert.match(ler(path.join('js', 'sidebar.js')), /\(max-width: 760px\)/);
+    assert.match(ler(path.join('css', 'map.css')), /@media \(max-width: 760px\)/);
+    for (const uso of APP.matchAll(/App\.sidebar\.recolher\(/g)) {
+        assert.match(APP.slice(uso.index - 160, uso.index), /App\.sidebar\.empilhado\(\)/);
+    }
 });
 
 test('index.html: IDs únicos', () => {

@@ -88,11 +88,28 @@ App.sidebar = {
         });
 
         // ---- Toggle mobile ----
-        App.dom.btnToggle.addEventListener("click", () => {
-            app.classList.toggle("sidebar-collapsed");
-            if (App.estado.mapa) {
-                setTimeout(() => App.estado.mapa.invalidateSize(), 200);
-            }
-        });
+        App.dom.btnToggle.addEventListener("click", () =>
+            this.recolher(!app.classList.contains("sidebar-collapsed"))
+        );
+    },
+
+    /* No celular o painel fica em cima do mapa e divide a tela com ele
+       (mesmo limite de largura de map.css). */
+    empilhado() {
+        return window.matchMedia("(max-width: 760px)").matches;
+    },
+
+    /* Recolhe (só o cabeçalho visível) ou abre o painel. */
+    recolher(recolhido) {
+        const { app, sidebar, btnToggle } = App.dom;
+        // O foco não pode ficar num elemento que vai sumir da tela.
+        const focoNoPainel =
+            sidebar.contains(document.activeElement) &&
+            !document.activeElement.closest(".brand");
+        app.classList.toggle("sidebar-collapsed", recolhido);
+        btnToggle.setAttribute("aria-expanded", String(!recolhido));
+        if (recolhido && focoNoPainel) btnToggle.focus();
+        // Na hora, para quem enquadra a rota logo em seguida já usar o tamanho novo.
+        if (App.estado.mapa) App.estado.mapa.invalidateSize({ animate: false });
     },
 };

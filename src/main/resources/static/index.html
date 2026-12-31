@@ -56,7 +56,8 @@
                 <p class="brand__subtitle">Navegação offline</p>
             </div>
             <button type="button" class="brand__toggle" id="btn-toggle"
-                    title="Expandir/recolher" aria-label="Expandir ou recolher">
+                    title="Expandir/recolher" aria-label="Painel de opções"
+                    aria-controls="sidebar" aria-expanded="true">
                 ☰
             </button>
         </header>
@@ -175,6 +176,10 @@
             </div>
             <p id="instr-anuncio" class="visualmente-oculto" aria-live="polite"></p>
         </section>
+        <div id="dica-mapa" class="dica-mapa" role="status" hidden>
+            <span>Toque no mapa para marcar o destino</span>
+            <button type="button" class="btn" id="dica-mapa-cancelar">Cancelar</button>
+        </div>
         <div id="mapa"></div>
     </main>
 </div>
