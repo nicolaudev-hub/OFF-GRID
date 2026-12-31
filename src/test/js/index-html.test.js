@@ -160,6 +160,14 @@ test('painel: só recolhe sozinho em tela estreita, no mesmo limite do CSS', () 
     }
 });
 
+test('mapa de fundo: avisa fora da área coberta, sem texto técnico no status', () => {
+    assert.match(HTML, /id="aviso-sem-mapa"[^>]*hidden/);
+    assert.match(APP, /mapa\.on\('moveend', atualizarAvisoSemMapa\)/);
+    // A cobertura vem do manifesto, então acompanha qualquer mapa novo.
+    assert.match(APP, /manifesto\.limites/);
+    assert.doesNotMatch(APP, /tile\(s\) do mapa|local carregado \(versão/);
+});
+
 test('index.html: IDs únicos', () => {
     const ids = [...HTML.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
     const repetidos = ids.filter((id, i) => ids.indexOf(id) !== i);

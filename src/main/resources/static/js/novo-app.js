@@ -54,7 +54,8 @@
     // Registrado após o carregamento para não competir com a rota e os tiles.
     window.addEventListener('load', () => {
         window.RegistroSW.registrar(resultado => {
-            mensagemOffline = resultado.mensagem;
+            // Só o que pede atenção: o normal é a cópia offline estar pronta.
+            mensagemOffline = resultado.estado === 'pronto' ? '' : resultado.mensagem;
             atualizarStatus();
         });
     });
@@ -88,19 +89,21 @@
         }).observe(mapa.getContainer());
     }
 
-    let tilesCarregados = false;
-    let falhasTiles = 0;
-    let versaoTiles = '';
+    // As rotas cobrem todo o Sudeste, mas o mapa de fundo só parte dele.
+    // Fora da cobertura o fundo fica vazio: sem aviso, parece defeito.
+    const avisoSemMapa = $('aviso-sem-mapa');
+    let coberturaMapa = null;
 
-    function atualizarEstadoMapa() {
-        if (falhasTiles > 0) {
-            mensagemMapa = 'Não foi possível carregar ' + falhasTiles +
-                ' tile(s) do mapa de fundo.';
-        } else if (tilesCarregados) {
-            mensagemMapa = 'Mapa de fundo local carregado (versão ' + versaoTiles + ').';
-        }
-        atualizarStatus();
+    function atualizarAvisoSemMapa() {
+        avisoSemMapa.hidden = !coberturaMapa || coberturaMapa.contains(mapa.getCenter());
     }
+
+    function rotaSaiDoMapa(coordenadas) {
+        return Boolean(coberturaMapa) &&
+            coordenadas.some(([lon, lat]) => !coberturaMapa.contains([lat, lon]));
+    }
+
+    mapa.on('moveend', atualizarAvisoSemMapa);
 
     // Tiles PNG gerados por scripts/gerar-tiles.mjs e servidos pela aplicação.
     fetch('./tiles/manifesto.json')
@@ -111,7 +114,9 @@
         .then(manifesto => {
             const [oeste, sul, leste, norte] = manifesto.limites;
             const cobertura = L.latLngBounds([sul, oeste], [norte, leste]);
-            versaoTiles = manifesto.versao;
+            coberturaMapa = cobertura;
+            atualizarAvisoSemMapa();
+            atualizarDetalheRota();
 
             // Um tile de 512 px no zoom z equivale ao zoom z + 1 do Leaflet.
             const camadaMapa = L.tileLayer('./tiles/{z}/{x}/{y}.png', {
@@ -123,13 +128,9 @@
                 bounds: cobertura,
                 attribution: manifesto.atribuicao
             });
-            camadaMapa.on('tileload', () => {
-                tilesCarregados = true;
-                atualizarEstadoMapa();
-            });
             camadaMapa.on('tileerror', () => {
-                falhasTiles++;
-                atualizarEstadoMapa();
+                mensagemMapa = 'Parte do mapa de fundo não carregou.';
+                atualizarStatus();
             });
             camadaMapa.addTo(mapa);
         })
@@ -431,7 +432,19 @@
             }
         }
         if (!rota.etapas.length) texto += ' Esta rota não tem etapas de navegação.';
+        if (rotaSaiDoMapa(rota.coordenadas)) {
+            texto += ' Parte do trajeto fica fora do mapa de fundo; a linha da rota, ' +
+                'sua posição e as instruções continuam funcionando.';
+        }
         return texto;
+    }
+
+    // Também roda quando a cobertura do mapa chega depois da rota salva.
+    function atualizarDetalheRota() {
+        const e = rotaDestino && rotaDestino.estadoAtual();
+        destinoDetalhe.textContent = e && e.rota
+            ? descreverRota(e.rota, e.estado === 'pronta' && e.recalculadaAgora)
+            : '';
     }
 
     function mostrarDestino(e) {
