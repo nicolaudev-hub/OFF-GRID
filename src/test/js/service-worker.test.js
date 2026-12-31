@@ -394,6 +394,12 @@ test('não intercepta as rotas do OSRM próprio (/osrm/)', () => {
     assert.equal(amb.requisitar(caminho).resposta, undefined);
 });
 
+test('não intercepta o mapa vetorial (/mapas/), lido em pedidos parciais', () => {
+    const amb = criarAmbiente();
+    const caminho = '/mapas/sudeste.pmtiles';
+    assert.equal(amb.requisitar(caminho).resposta, undefined);
+});
+
 // ---- Requisições ignoradas ----
 
 test('não intercepta POST nem outras origens', () => {

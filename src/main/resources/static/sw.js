@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const VERSAO_APP = '15';
+const VERSAO_APP = '16';
 const VERSAO_TILES = '5ca315088105b9b6';
 // Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
 // mapa offline que já baixaram.
@@ -44,6 +44,8 @@ const RECURSOS_APP = [
     './js/busca-destino.js',
     './js/registro-sw.js',
     './js/download-mapa.js',
+    './js/estilo-mapa.js',
+    './js/mapa-fundo.js',
     './js/config.js',
     './js/util.js',
     './js/map.js',
@@ -94,6 +96,8 @@ self.addEventListener('fetch', evento => {
     if (url.origin !== self.location.origin) return;
     // Rotas do OSRM são calculadas na hora: nunca guardar nem servir do cache.
     if (url.pathname.startsWith(BASE + 'osrm/')) return;
+    // Mapa vetorial: pedidos parciais (206), que o Cache API não guarda.
+    if (url.pathname.startsWith(BASE + 'mapas/')) return;
     // Buscas de destino: o servidor já guarda em cache; aqui seriam
     // respostas velhas guardadas para sempre.
     if (url.pathname.startsWith(BASE + 'api/')) return;

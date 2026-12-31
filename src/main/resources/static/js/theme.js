@@ -22,6 +22,7 @@ App.tema = {
             App.gps.marcador.setStyle({ fillColor: App.mapa.corGps() });
         }
         this.colorirBarra();
+        if (App.fundo) App.fundo.aplicarTema();
     },
 
     /* Barra do navegador no celular com a mesma cor do cabeçalho. */

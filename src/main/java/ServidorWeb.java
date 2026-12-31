@@ -22,6 +22,7 @@ public class ServidorWeb {
         servidor.createContext("/config.json", ServidorWeb::atenderConfiguracao);
         servidor.createContext("/osrm/", ProxyOsrm.doAmbiente()::atender);
         servidor.createContext("/api/buscar", BuscaNominatim.doAmbiente()::atender);
+        servidor.createContext("/mapas/", ServidorMapas.doAmbiente()::atender);
         servidor.createContext("/", ServidorWeb::atenderRequisicao);
         // Uma thread virtual por requisição: uma rota ou busca esperando o
         // serviço externo não trava a entrega das páginas e dos tiles.

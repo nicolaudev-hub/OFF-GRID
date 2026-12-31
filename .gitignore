@@ -28,3 +28,7 @@
 
 # Backups locais
 *.backup-*
+
+# Mapa vetorial: centenas de MB, fica fora do Git
+*.pmtiles
+/mapas/

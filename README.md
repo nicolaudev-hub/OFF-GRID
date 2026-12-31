@@ -46,16 +46,17 @@ A rota precisa ser **calculada com internet**; depois disso, a navegação funci
 - **Backend em Java 25 puro** (`com.sun.net.httpserver`, sem framework), com uma thread virtual por requisição.
 - **Busca de destinos** pelo [Nominatim](https://nominatim.org/) do OpenStreetMap, sempre passando pelo servidor para cumprir a [política de uso](https://operations.osmfoundation.org/policies/nominatim/): no máximo 1 requisição por segundo para o app inteiro, identificação do app e cache.
 - **Rotas** pelo OSRM com o extrato da região Sudeste da [Geofabrik](https://download.geofabrik.de/), perfil carro, algoritmo MLD.
-- **Mapa de fundo** em tiles PNG gerados localmente a partir de [OpenMapTiles](https://openmaptiles.org/) e servidos pela própria aplicação.
+- **Mapa de fundo vetorial** de todo o Sudeste num arquivo só (`sudeste.pmtiles`, gerado com o [Planetiler](https://github.com/onthegomap/planetiler)), lido aos pedaços e desenhado pelo [MapLibre](https://maplibre.org/) por baixo do Leaflet.
+- **Reserva offline** em tiles PNG da região da primeira viagem, que podem ser baixados. O download do [corredor da rota](docs/mapa-offline-do-corredor.md) é o próximo passo.
 
 ## Tecnologias
 
 | Camada | Ferramentas |
 |---|---|
 | Backend | Java 25, Maven, `HttpServer` do JDK, `HttpClient` |
-| Front | JavaScript (sem framework), HTML, CSS, Leaflet 1.9.4 |
+| Front | JavaScript (sem framework), HTML, CSS, Leaflet 1.9.4, MapLibre GL JS 5 |
 | Offline | Service Worker, Cache API, Geolocation API |
-| Rotas e dados | OSRM, OpenStreetMap, Nominatim, OpenMapTiles |
+| Rotas e dados | OSRM, OpenStreetMap, Nominatim, OpenMapTiles, PMTiles |
 | Infra | Oracle Cloud Always Free, Ubuntu, Docker, Caddy, systemd |
 | Qualidade | `node:test` (testes automatizados), GitHub Actions |
 
@@ -73,16 +74,26 @@ docker run --rm -t -v "$PWD:/data" osrm/osrm-backend osrm-partition /data/sudest
 docker run --rm -t -v "$PWD:/data" osrm/osrm-backend osrm-customize /data/sudeste-latest.osrm
 docker run -d --name osrm_local -p 5000:5000 -v "$PWD:/data" osrm/osrm-backend \
   osrm-routed --algorithm mld /data/sudeste-latest.osrm
+cd ..
 ```
 
-**2. Aplicação:**
+**2. Mapa de fundo** (opcional: sem ele, o app usa os tiles PNG da região da primeira viagem):
+
+```bash
+mkdir -p mapas
+docker run --rm --user "$(id -u):$(id -g)" -e JAVA_TOOL_OPTIONS="-Xmx12g" \
+  -v "$PWD/osrm-sudeste:/data" -v "$PWD/mapas:/saida" ghcr.io/onthegomap/planetiler:latest \
+  --osm-path=/data/sudeste-latest.osm.pbf --output=/saida/sudeste.pmtiles
+```
+
+**3. Aplicação:**
 
 ```bash
 mvn -B clean package
 java -cp target/classes ServidorWeb
 ```
 
-Abra `http://localhost:8080/`. Variáveis de ambiente opcionais: `PORT` (padrão 8080), `OSRM_URL` (padrão `http://localhost:5000`) e `NOMINATIM_URL`.
+Abra `http://localhost:8080/`. Variáveis de ambiente opcionais: `PORT` (padrão 8080), `OSRM_URL` (padrão `http://localhost:5000`), `NOMINATIM_URL` e `MAPAS_DIR` (pasta do `sudeste.pmtiles`, padrão `./mapas`).
 
 **Simulando o GPS no computador:** no Chrome, DevTools → `⋮` → *More tools* → **Sensors** → *Location*. Crie uma localização com **precisão (accuracy) de até 100 m**: o app recusa posições imprecisas para não traçar rota a partir do lugar errado.
 
@@ -92,15 +103,15 @@ Abra `http://localhost:8080/`. Variáveis de ambiente opcionais: `PORT` (padrão
 node --test src/test/js/*.test.js
 ```
 
-São cerca de 150 testes cobrindo GPS e detecção de desvio, instruções, cálculo de rota, busca, download offline, Service Worker e o servidor Java (com OSRM e Nominatim simulados). Os testes do servidor rodam depois de `mvn package`. A rota real da viagem (89,6 km, 2.418 coordenadas) é usada como dado de teste.
+São mais de 160 testes cobrindo GPS e detecção de desvio, instruções, cálculo de rota, busca, download offline, Service Worker e o servidor Java (com OSRM e Nominatim simulados). Os testes do servidor rodam depois de `mvn package`. A rota real da viagem (89,6 km, 2.418 coordenadas) é usada como dado de teste.
 
 ## Infraestrutura
-- 🚧 Migração em andamento: OCI E2 (x86) → OCI A1 (ARM, 4 OCPU / 24 GB), com o mapa do Sudeste
+- ✅ Migração concluída: OCI E2 (x86) → OCI A1 (ARM, 4 OCPU / 24 GB), com o mapa do Sudeste
 
 ## Próximos passos
 
-- [ ] OSRM da região Sudeste em produção
-- [ ] Mapa vetorial (PMTiles + MapLibre) para toda a região
+- [x] OSRM da região Sudeste em produção
+- [x] Mapa vetorial (PMTiles + MapLibre) para toda a região
 - [ ] Download offline só do corredor da rota escolhida
 - [ ] Trilhas próximas à localização atual
 - [ ] Nova identidade visual (OffGrid)
@@ -110,4 +121,4 @@ São cerca de 150 testes cobrindo GPS e detecção de desvio, instruções, cál
 - Interface: [guilhermetavarees](https://github.com/guilhermetavarees).
 - Dados do mapa © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), disponíveis sob a licença ODbL.
 - Estilo e tiles: © [OpenMapTiles](https://openmaptiles.org/).
-- Rotas: [OSRM](https://project-osrm.org/). Busca: [Nominatim](https://nominatim.org/). Mapa: [Leaflet](https://leafletjs.com/).
+- Rotas: [OSRM](https://project-osrm.org/). Busca: [Nominatim](https://nominatim.org/). Mapa: [Leaflet](https://leafletjs.com/), [MapLibre](https://maplibre.org/), [PMTiles](https://protomaps.com/) e [Planetiler](https://github.com/onthegomap/planetiler).
