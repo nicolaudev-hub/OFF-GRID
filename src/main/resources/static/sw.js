@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const VERSAO_APP = '14';
+const VERSAO_APP = '15';
 const VERSAO_TILES = '5ca315088105b9b6';
 // Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
 // mapa offline que já baixaram.
@@ -26,6 +26,8 @@ const TEMPO_LIMITE_REDE_MS = 4000;
 
 const RECURSOS_APP = [
     './index.html',
+    './img/icone-32.png',
+    './img/icone-180.png',
     './leaflet/leaflet.css',
     './leaflet/leaflet.js',
     './leaflet/images/marker-icon.png',
