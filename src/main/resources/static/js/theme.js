@@ -21,6 +21,16 @@ App.tema = {
         if (App.gps && App.gps.marcador) {
             App.gps.marcador.setStyle({ fillColor: App.mapa.corGps() });
         }
+        this.colorirBarra();
+    },
+
+    /* Barra do navegador no celular com a mesma cor do cabeçalho. */
+    colorirBarra() {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        const cor = getComputedStyle(document.body)
+            .getPropertyValue("--surface")
+            .trim();
+        if (meta && cor) meta.setAttribute("content", cor);
     },
 
     init() {
@@ -29,6 +39,7 @@ App.tema = {
             salvo = localStorage.getItem("tema") || "dark";
         } catch (_) {}
         document.body.classList.toggle("light", salvo === "light");
+        this.colorirBarra();
 
         App.dom.btnTema.addEventListener("click", () =>
             this.aplicar(!document.body.classList.contains("light"))

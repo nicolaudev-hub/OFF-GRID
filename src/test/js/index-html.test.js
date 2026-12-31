@@ -178,6 +178,18 @@ test('fora da rota: o recálculo aparece no painel de instruções, sempre visí
     assert.doesNotMatch(ler(path.join('js', 'instrucoes.js')), /não é recalculada/);
 });
 
+test('ícones: PNG com o tamanho declarado e disponíveis offline', () => {
+    const sw = ler('sw.js');
+    for (const [rel, lado] of [['icon', 32], ['apple-touch-icon', 180]]) {
+        const caminho = new RegExp('rel="' + rel + '"[^>]*href="\\./([^"]+)"').exec(HTML)[1];
+        const png = fs.readFileSync(path.join(STATIC, caminho));
+        assert.equal(png.toString('latin1', 1, 4), 'PNG');
+        assert.equal(png.readUInt32BE(16), lado);
+        assert.equal(png.readUInt32BE(20), lado);
+        assert.ok(sw.includes("'./" + caminho + "'"), caminho);
+    }
+});
+
 test('index.html: IDs únicos', () => {
     const ids = [...HTML.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
     const repetidos = ids.filter((id, i) => ids.indexOf(id) !== i);
