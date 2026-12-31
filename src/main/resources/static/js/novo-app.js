@@ -249,6 +249,9 @@
     const instrSeguinte = $('instr-seguinte');
     const instrAviso = $('instr-aviso');
     const instrAnuncio = $('instr-anuncio');
+    const instrRecalculo = $('instr-recalculo');
+    const instrRecalcular = $('instr-recalcular');
+    const instrRecalculoEstado = $('instr-recalculo-estado');
     const stepsTitulo = $('steps-titulo');
 
     let ultimaLeituraGPS = null;
@@ -352,7 +355,16 @@
         }
     }
 
+    // Fora da rota, o recálculo fica junto do aviso: com o painel recolhido
+    // (celular), o botão "Recalcular rota" não está à vista.
+    function mostrarRecalculo(visivel) {
+        if (instrRecalculo.hidden === !visivel) return;
+        instrRecalculo.hidden = !visivel;
+        instrRecalculoEstado.textContent = '';
+    }
+
     function mostrarInstrucoes(r) {
+        mostrarRecalculo(Boolean(r) && r.estado === 'fora-da-rota');
         painelInstrucoes.classList.toggle('destino', acompanhadorDestino !== null);
         instrDestino.textContent = tituloInstrucoes();
         montarLista();
@@ -595,6 +607,19 @@
         if (rotaDestino) rotaDestino.calcular();
     });
 
+    instrRecalcular.addEventListener('click', () => {
+        if (!rotaDestino) return;
+        instrRecalcular.disabled = true;
+        instrRecalculoEstado.textContent = 'Calculando...';
+        rotaDestino.calcular().then(e => {
+            if (e.estado === 'pronta') {
+                // Quem recalcula no caminho quer seguir viagem, não ver a rota inteira.
+                seguirPosicao();
+            }
+            instrRecalculoEstado.textContent = e.estado === 'pronta' ? '' : e.mensagem;
+        }).finally(() => { instrRecalcular.disabled = false; });
+    });
+
     destinoLimpar.addEventListener('click', () => {
         if (rotaDestino) rotaDestino.limpar();
         definirModoMapa(false);
@@ -614,10 +639,11 @@
 
     // "Localização" aciona o botão "Centralizar" do próprio navegacao.js,
     // que retoma o acompanhamento; não abre outro GPS.
-    App.dom.btnGps.addEventListener('click', () => {
+    function seguirPosicao() {
         const centralizar = mapa.getContainer().querySelector('.botao-centralizar');
         if (centralizar) centralizar.click();
-    });
+    }
+    App.dom.btnGps.addEventListener('click', seguirPosicao);
 
     // ---- GPS (único watchPosition, o de navegacao.js) ----
     // Começa sem rota: mostra a posição e serve de origem para o cálculo.
