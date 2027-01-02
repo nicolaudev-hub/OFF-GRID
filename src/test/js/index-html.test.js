@@ -56,7 +56,7 @@ test('novo-app.js: um único mapa e nenhum watchPosition próprio', () => {
     assert.doesNotMatch(APP, /App\.mapa\.criar|App\.gps|App\.rota\.carregar/);
     assert.match(APP, /NavegacaoGPS\.iniciar\(/);
     // Os módulos do visual novo carregados também não abrem GPS nem mapa.
-    for (const s of scripts.filter(s => /js\/(config|util|map|simulation|theme|sidebar)\.js/.test(s))) {
+    for (const s of scripts.filter(s => /js\/(config|util|map|simulation|theme|tela)\.js/.test(s))) {
         const codigo = ler(s);
         assert.doesNotMatch(codigo, /\.watchPosition\(/, s);
         if (s !== 'js/map.js') assert.doesNotMatch(codigo, /L\.map\(/, s);
@@ -78,7 +78,7 @@ test('index.html: tem todos os elementos usados por novo-app.js e pelos módulos
     for (const id of ['offline-estado', 'offline-progresso', 'offline-detalhe',
         'offline-baixar', 'offline-cancelar', 'destino-busca', 'destino-texto',
         'destino-resultados', 'destino-mapa', 'destino-calcular', 'destino-limpar',
-        'cartao-gps', 'painel-instrucoes']) {
+        'painel-instrucoes', 'aviso-gps', 'aviso-rede', 'rota-iniciar']) {
         assert.match(HTML, new RegExp('id="' + id + '"'), id);
     }
 });
@@ -97,67 +97,81 @@ test('sem trajetos fixos: só a rota até o destino escolhido', () => {
     assert.match(APP, /navegacaoGPS\.definirRota\(/);
 });
 
-test('index.html: a escolha do destino vem antes dos cartões e do status', () => {
-    // No celular o painel lateral mostra só o começo: o destino precisa estar nele.
-    const destino = HTML.indexOf('id="titulo-destino"');
-    assert.ok(destino > 0);
-    for (const depois of ['class="stats"', 'id="status"', 'id="btn-gps"', 'id="steps-wrap"']) {
-        assert.ok(destino < HTML.indexOf(depois), depois);
+test('tela inicial: só a busca sobre o mapa; o resto espera a hora certa', () => {
+    assert.match(HTML, /<div class="app" id="app" data-tela="inicio">/);
+    for (const id of ['sugestoes', 'dica-mapa', 'cartao-rota', 'aviso-gps', 'aviso-rede', 'aviso-sem-mapa']) {
+        assert.match(HTML, new RegExp('id="' + id + '"[^>]*hidden'), id);
     }
+    // Mapa offline, tema e situação do GPS ficam no menu, que começa fechado.
+    const menu = HTML.slice(HTML.indexOf('<dialog'), HTML.indexOf('</dialog>'));
+    assert.doesNotMatch(menu, /^<dialog[^>]*\bopen\b/);
+    for (const id of ['offline-baixar', 'btn-tema', 'conexao', 'gps', 'status']) {
+        assert.match(menu, new RegExp('id="' + id + '"'), id);
+    }
+    // A instrução só aparece navegando.
+    assert.match(ler(path.join('css', 'tela.css')),
+        /\.app:not\(\[data-tela="navegando"\]\) \.painel-instrucoes,/);
 });
 
 test('marca: OffGrid na página, sem perder o mapa já baixado nos aparelhos', () => {
     assert.match(HTML, /<title>OffGrid · /);
-    assert.match(HTML, /class="brand__title">OffGrid</);
+    assert.match(HTML, /class="brand__title"[^>]*>OffGrid</);
     assert.doesNotMatch(HTML.replace(/<!--[\s\S]*?-->/g, ''), /Ibitipoca/i);
     // Outro prefixo criaria caches novos e deixaria os tiles baixados para trás.
     assert.match(ler('sw.js'), /PREFIXO_CACHE = 'ibitipoca-'/);
     assert.match(ler(path.join('js', 'download-mapa.js')), /'ibitipoca-tiles-'/);
 });
 
-// Painel com DOM mínimo: só o que App.sidebar.recolher() usa.
-function criarPainel(telaEstreita) {
-    const classes = new Set();
-    const foco = { atual: { closest: () => null } };
-    const botao = { atributos: {}, closest: () => ({}), setAttribute(n, v) { this.atributos[n] = v; }, focus() { foco.atual = this; } };
-    const chamadas = [];
+// DOM mínimo: só o que App.tela usa.
+function criarTela(estreita) {
     const contexto = {
-        document: { get activeElement() { return foco.atual; } },
-        getComputedStyle: () => ({}),
         App: {
             dom: {
-                app: { classList: { toggle: (c, ligar) => ligar ? classes.add(c) : classes.delete(c) } },
-                sidebar: { contains: () => true },
-                btnToggle: botao
-            },
-            estado: { mapa: { invalidateSize: () => chamadas.push('invalidateSize') } }
+                app: { dataset: {}, style: { setProperty(n, v) { this[n] = v; } } },
+                topo: { offsetHeight: 56, getBoundingClientRect: () => ({ right: 416 }) },
+                cartao: { hidden: true, get offsetHeight() { return this.hidden ? 0 : 180; } },
+                sugestoes: { hidden: true }
+            }
         }
     };
-    contexto.window = { matchMedia: consulta => ({ matches: telaEstreita, consulta: consulta }) };
-    vm.runInNewContext(ler(path.join('js', 'sidebar.js')), contexto);
-    return { App: contexto.App, classes, botao, foco, chamadas };
+    contexto.window = { matchMedia: () => ({ matches: estreita }) };
+    vm.runInNewContext(ler(path.join('js', 'tela.js')), contexto);
+    return contexto.App;
 }
 
-test('painel: recolher atualiza classe, aria-expanded, foco e tamanho do mapa', () => {
-    const p = criarPainel(true);
-    p.App.sidebar.recolher(true);
-    assert.ok(p.classes.has('sidebar-collapsed'));
-    assert.equal(p.botao.atributos['aria-expanded'], 'false');
-    assert.equal(p.foco.atual, p.botao, 'o foco não pode ficar em elemento escondido');
-    assert.deepEqual(p.chamadas, ['invalidateSize']);
-    p.App.sidebar.recolher(false);
-    assert.ok(!p.classes.has('sidebar-collapsed'));
-    assert.equal(p.botao.atributos['aria-expanded'], 'true');
+test('tela: o cartão só existe com destino, e o mapa sabe o quanto ele cobre', () => {
+    const App = criarTela(true);
+    App.tela.definir('rota');
+    assert.equal(App.dom.app.dataset.tela, 'rota');
+    assert.equal(App.dom.cartao.hidden, false);
+    assert.equal(App.dom.app.style['--baixo'], '180px');
+    const m = App.tela.margens();
+    assert.ok(m.paddingTopLeft[1] > 56 && m.paddingBottomRight[1] > 180);
+    App.tela.definir('inicio');
+    assert.equal(App.dom.cartao.hidden, true);
+    assert.equal(App.dom.app.style['--baixo'], '0px');
 });
 
-test('painel: só recolhe sozinho em tela estreita, no mesmo limite do CSS', () => {
-    assert.equal(criarPainel(true).App.sidebar.empilhado(), true);
-    assert.equal(criarPainel(false).App.sidebar.empilhado(), false);
-    assert.match(ler(path.join('js', 'sidebar.js')), /\(max-width: 760px\)/);
-    assert.match(ler(path.join('css', 'map.css')), /@media \(max-width: 760px\)/);
-    for (const uso of APP.matchAll(/App\.sidebar\.recolher\(/g)) {
-        assert.match(APP.slice(uso.index - 160, uso.index), /App\.sidebar\.empilhado\(\)/);
-    }
+test('tela larga: os cartões ficam à esquerda e não cobrem a base do mapa', () => {
+    const App = criarTela(false);
+    App.tela.definir('rota');
+    assert.equal(App.dom.app.style['--baixo'], '0px');
+    assert.ok(App.tela.margens().paddingTopLeft[0] > 416);
+    // O mesmo limite de largura no CSS e no JavaScript.
+    assert.match(ler(path.join('js', 'tela.js')), /\(max-width: 760px\)/);
+    assert.match(ler(path.join('css', 'tela.css')), /@media \(min-width: 761px\)/);
+});
+
+test('rota calculada: um só enquadramento, com a margem dos cartões', () => {
+    // Dois pedidos seguidos competem: o Leaflet ignora o segundo.
+    assert.doesNotMatch(ler(path.join('js', 'rota-destino.js')), /fitBounds\(/);
+    assert.match(APP, /animate: false \}, App\.tela\.margens\(\)/);
+});
+
+test('navegação: começa no toque em "Iniciar" e volta sozinha só para a mesma rota', () => {
+    assert.match(APP, /marca\.rota === rota\.criadaEm/);
+    assert.match(APP, /if \(estavaNavegando\(salva\)\) iniciarNavegacao\(\)/);
+    assert.equal((APP.match(/iniciarNavegacao\(\)/g) || []).length, 3, 'definição, botão e retomada');
 });
 
 test('mapa de fundo: avisa fora da área coberta, sem texto técnico no status', () => {

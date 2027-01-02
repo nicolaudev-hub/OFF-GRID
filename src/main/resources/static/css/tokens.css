@@ -21,8 +21,14 @@
     --accent: #7c7bff;
     --accent-2: #5b8cff;
     --accent-grad: linear-gradient(135deg, #7c7bff, #5b8cff);
+    /* Fundo do botão principal: texto branco com contraste acima de 4,5:1 */
+    --acao: #5b57e8;
     --accent-soft: rgba(124, 123, 255, 0.14);
     --accent-ring: rgba(124, 123, 255, 0.28);
+
+    /* Faixa da próxima manobra: lida de relance, com o celular no suporte */
+    --instrucao: #3a36b8;
+    --instrucao-alerta: #a33a12;
 
     --route: #6ee7b7;
     --gps: #5b8cff;
@@ -57,6 +63,7 @@ body.light {
     --accent: #6366f1;
     --accent-2: #3b82f6;
     --accent-grad: linear-gradient(135deg, #6366f1, #3b82f6);
+    --acao: #4f46e5;
     --accent-soft: rgba(99, 102, 241, 0.1);
     --accent-ring: rgba(99, 102, 241, 0.22);
 

@@ -15,7 +15,7 @@ App.sim = {
         if (!App.estado.pontos.length) return;
 
         this.i = 0;
-        App.dom.btnSim.classList.add("btn--active");
+        App.dom.btnSim.textContent = "Parar simulação";
 
         this.marcador = L.circleMarker(App.estado.pontos[0], {
             radius: 7,
@@ -40,7 +40,7 @@ App.sim = {
     parar() {
         clearInterval(this.timer);
         this.timer = null;
-        App.dom.btnSim.classList.remove("btn--active");
+        App.dom.btnSim.textContent = "Simular o percurso";
         if (this.marcador) {
             App.estado.mapa.removeLayer(this.marcador);
             this.marcador = null;

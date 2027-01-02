@@ -210,8 +210,9 @@
             return span;
         }
 
-        // Cria a linha uma única vez; depois só troca a geometria.
-        function desenharRota(enquadrar) {
+        // Cria a linha uma única vez; depois só troca a geometria. Quem
+        // enquadra é a página, que sabe quais partes do mapa estão cobertas.
+        function desenharRota() {
             const latLngs = rota.coordenadas.map(([lon, lat]) => [lat, lon]);
             if (linha === null) {
                 linha = config.L.polyline(latLngs, ESTILO_LINHA);
@@ -219,10 +220,6 @@
                 linha.setLatLngs(latLngs);
             }
             if (!mapa.hasLayer(linha)) linha.addTo(mapa);
-            if (enquadrar && typeof mapa.fitBounds === 'function' &&
-                typeof linha.getBounds === 'function') {
-                mapa.fitBounds(linha.getBounds(), { padding: [30, 30] });
-            }
         }
 
         function removerRota() {
@@ -254,8 +251,7 @@
             destino = normalizado;
             marcarDestino();
             return informar('destino-definido',
-                'Destino: ' + destino.nome + '. Toque em "Calcular rota" para ' +
-                'traçar o caminho a partir da sua posição atual.');
+                'A rota sai da sua posição atual.');
         }
 
         function calcular() {
@@ -270,9 +266,8 @@
             if (!posicao || !(idade <= IDADE_MAXIMA_POSICAO_MS) ||
                 !(posicao.precisao <= PRECISAO_MAXIMA_METROS)) {
                 return Promise.resolve(informar('aguardando-gps',
-                    'Sem posição GPS atual e precisa. Permita o acesso à ' +
-                    'localização, abra o app por https:// e aguarde o sinal ' +
-                    '(o cartão "GPS" deve mostrar "GPS ativo").'));
+                    'Ainda sem uma posição precisa do GPS. Permita o acesso à ' +
+                    'localização, aguarde o sinal e toque em "Calcular rota" de novo.'));
             }
             if (!dentroDaCobertura(posicao.latitude, posicao.longitude)) {
                 return Promise.resolve(informar('fora-da-cobertura',
@@ -330,10 +325,10 @@
                         etapas: global.InstrucoesNavegacao
                             ? global.InstrucoesNavegacao.etapasDeOsrm(nova) : []
                     };
-                    desenharRota(true);
+                    desenharRota();
                     const salvou = salvar(rota);
                     let mensagem = salvou
-                        ? 'Rota calculada a partir da sua posição atual e salva neste aparelho.'
+                        ? 'Rota salva neste aparelho: funciona sem internet.'
                         : 'Rota calculada, mas não pôde ser salva para uso offline.';
                     if (afastamentoDestino > AFASTAMENTO_AVISO_DESTINO_METROS) {
                         mensagem += ' A rota termina na via mais próxima, a ' +
@@ -364,10 +359,11 @@
             destino = normalizarDestino(salva.destino);
             rota = salva;
             marcarDestino();
-            desenharRota(false);
+            desenharRota();
             return informar('pronta',
-                'Exibindo a rota salva até ' + destino.nome + '; ela não foi ' +
-                'recalculada a partir da sua posição atual.',
+                'Rota salva em ' + new Date(rota.criadaEm).toLocaleString('pt-BR', {
+                    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+                }) + '.',
                 { recalculadaAgora: false });
         }
 

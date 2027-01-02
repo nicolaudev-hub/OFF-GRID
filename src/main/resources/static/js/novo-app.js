@@ -9,7 +9,8 @@
  *   (instrucoes.js);
  * - download offline (download-mapa.js) e Service Worker (registro-sw.js).
  *
- * Dos módulos do visual usa apenas theme.js, sidebar.js e simulation.js,
+ * O que aparece em cada momento (busca, rota, navegação) é de tela.js.
+ * Dos módulos do visual usa apenas theme.js, tela.js e simulation.js,
  * que dependem de App.dom e App.estado preenchidos aqui. app.js, gps.js e
  * route.js não são carregados: criariam outro mapa, outro GPS e usariam o
  * servidor de tiles externo definido em config.js.
@@ -25,8 +26,11 @@
 
     App.dom = {
         app: $('app'),
-        sidebar: $('sidebar'),
-        resizer: $('resizer'),
+        topo: $('topo'),
+        cartao: $('cartao-rota'),
+        sugestoes: $('sugestoes'),
+        menu: $('menu'),
+        menuFechar: $('menu-fechar'),
         status: $('status'),
         conexao: $('conexao'),
         distancia: $('distancia'),
@@ -41,14 +45,12 @@
     };
 
     // ---- Status ----
-    let mensagemRota = '';
     let mensagemMapa = '';
     let mensagemOffline = '';
 
-    function atualizarStatus(erro) {
-        App.dom.status.textContent = [mensagemRota, mensagemMapa, mensagemOffline]
+    function atualizarStatus() {
+        App.dom.status.textContent = [mensagemMapa, mensagemOffline]
             .filter(Boolean).join(' ');
-        App.dom.status.classList.toggle('status--error', Boolean(erro));
     }
 
     // Registrado após o carregamento para não competir com a rota e os tiles.
@@ -64,7 +66,8 @@
         const online = navigator.onLine;
         App.dom.conexao.innerHTML =
             '<span class="dot ' + (online ? 'dot--on' : 'dot--off') + '"></span>' +
-            (online ? 'Com conexão' : 'Sem conexão');
+            (online ? 'Com internet' : 'Sem internet');
+        $('aviso-rede').hidden = online;
     }
 
     atualizarConexao();
@@ -72,11 +75,18 @@
     window.addEventListener('offline', atualizarConexao);
 
     // ---- Mapa (único) ----
-    const mapa = L.map('mapa').setView([-21.764227, -43.350427], 10);
+    const mapa = L.map('mapa', { zoomControl: false })
+        .setView([-21.764227, -43.350427], 10);
+    L.control.zoom({
+        position: 'bottomright',
+        zoomInTitle: 'Aproximar',
+        zoomOutTitle: 'Afastar'
+    }).addTo(mapa);
+    mapa.attributionControl.setPrefix(false); // créditos do Leaflet no menu
     App.estado.mapa = mapa;
 
-    // O painel de instruções muda de altura conforme o texto; o Leaflet só
-    // percebe redimensionamento da janela, então avisamos uma vez por quadro.
+    // O Leaflet só percebe redimensionamento da janela; a barra do navegador
+    // no celular também muda a altura do mapa. Avisa uma vez por quadro.
     if (typeof ResizeObserver === 'function') {
         let quadroPendente = false;
         new ResizeObserver(() => {
@@ -218,7 +228,7 @@
         offlineEstado.classList.toggle('problema',
             ['parcial', 'espaco', 'erro', 'indisponivel'].includes(r.estado));
         offlineDetalhe.textContent = detalhe;
-        offlineProgresso.hidden = !r.total;
+        offlineProgresso.hidden = !r.total || !(baixando || r.concluidos);
         offlineProgresso.value = r.percentual || 0;
         botaoBaixar.hidden = baixando;
         botaoBaixar.textContent = rotuloBotao;
@@ -255,14 +265,12 @@
     const instrDestino = $('instr-destino');
     const instrTexto = $('instr-texto');
     const instrDistancia = $('instr-distancia');
-    const instrRestante = $('instr-restante');
     const instrSeguinte = $('instr-seguinte');
     const instrAviso = $('instr-aviso');
     const instrAnuncio = $('instr-anuncio');
     const instrRecalculo = $('instr-recalculo');
     const instrRecalcular = $('instr-recalcular');
     const instrRecalculoEstado = $('instr-recalculo-estado');
-    const stepsTitulo = $('steps-titulo');
 
     let ultimaLeituraGPS = null;
     let navegacaoGPS = null;
@@ -302,11 +310,10 @@
         App.estado.stepEls = [];
 
         if (!preparo || !preparo.valido) {
-            App.dom.stepsWrap.hidden = true;
+            botaoEtapas.hidden = true;
+            mostrarEtapas(false);
             return;
         }
-
-        stepsTitulo.textContent = tituloInstrucoes();
 
         preparo.manobras.forEach((manobra, i) => {
             const [lon, lat] = manobra.etapa.manobra.localizacao;
@@ -334,9 +341,14 @@
             corpo.append(texto, meta);
             li.append(icone, corpo);
 
-            // Só aproxima o mapa: o acompanhamento do GPS segue as regras de
-            // navegacao.js (arrastar pausa; "Localização" retoma).
-            const mostrar = () => mapa.setView([lat, lon], Math.max(mapa.getZoom(), 15));
+            // Ver uma etapa pausa o acompanhamento do GPS; o botão de
+            // localização retoma.
+            const mostrar = () => {
+                pararDeSeguir();
+                // No celular a lista cobre boa parte do mapa.
+                if (App.tela.estreita()) mostrarEtapas(false);
+                mostrarPonto([lat, lon], 15);
+            };
             li.addEventListener('click', mostrar);
             li.addEventListener('keydown', e => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -349,8 +361,18 @@
             App.estado.stepEls.push(li);
         });
 
-        App.dom.stepsWrap.hidden = false;
+        botaoEtapas.hidden = false;
     }
+
+    const botaoEtapas = $('btn-etapas');
+    function mostrarEtapas(visivel) {
+        App.dom.stepsWrap.hidden = !visivel;
+        botaoEtapas.setAttribute('aria-expanded', String(visivel));
+        botaoEtapas.classList.toggle('btn--active', visivel);
+        const atual = visivel && App.estado.stepEls[indiceDestacado];
+        if (atual) atual.scrollIntoView({ block: 'nearest' });
+    }
+    botaoEtapas.addEventListener('click', () => mostrarEtapas(App.dom.stepsWrap.hidden));
 
     function destacarManobra(indice) {
         if (typeof indice !== 'number' || indice === indiceDestacado) return;
@@ -366,7 +388,7 @@
     }
 
     // Fora da rota, o recálculo fica junto do aviso: com o painel recolhido
-    // (celular), o botão "Recalcular rota" não está à vista.
+    // (celular), o botão "Recalcular" do cartão não está à vista.
     function mostrarRecalculo(visivel) {
         if (instrRecalculo.hidden === !visivel) return;
         instrRecalculo.hidden = !visivel;
@@ -375,7 +397,6 @@
 
     function mostrarInstrucoes(r) {
         mostrarRecalculo(Boolean(r) && r.estado === 'fora-da-rota');
-        painelInstrucoes.classList.toggle('destino', acompanhadorDestino !== null);
         instrDestino.textContent = tituloInstrucoes();
         montarLista();
 
@@ -383,18 +404,20 @@
             instrIcone.textContent = '…';
             instrTexto.textContent = motivoSemInstrucoes;
             instrDistancia.textContent = '';
-            instrRestante.textContent = '';
             instrSeguinte.textContent = '';
             instrAviso.textContent = '';
             return;
         }
 
         instrIcone.textContent = r.icone || '…';
-        instrTexto.textContent = r.instrucao || r.mensagem || '';
-        instrDistancia.textContent = r.instrucao && r.estado !== 'chegou'
-            ? 'Manobra: ' + (r.distanciaManobraTexto || '—') : '';
-        instrRestante.textContent = r.instrucao
-            ? 'Destino: ' + (r.restanteTexto || '—') : '';
+        // Com a distância em destaque, a frase não a repete.
+        const distancia = r.instrucao && r.estado !== 'chegou'
+            ? r.distanciaManobraTexto || '' : '';
+        instrDistancia.textContent = distancia;
+        instrTexto.textContent = distancia && r.textoManobra
+            ? maiuscula(r.textoManobra)
+            : r.instrucao || r.mensagem || '';
+        mostrarRestante(r);
         instrSeguinte.textContent = r.seguinte ? 'Depois: ' + r.seguinte : '';
         instrAviso.textContent = r.instrucao ? (r.mensagem || '') : '';
         painelInstrucoes.classList.toggle('alerta',
@@ -404,6 +427,27 @@
         // Anuncia só quando a manobra muda, não a cada metro.
         const anuncio = r.textoManobra || r.mensagem || '';
         if (instrAnuncio.textContent !== anuncio) instrAnuncio.textContent = anuncio;
+    }
+
+    // Cartão: totais antes de sair; durante a navegação, o que falta.
+    function mostrarRestante(r) {
+        const rota = rotaDoAcompanhadorDestino;
+        if (!rota) return;
+        let metros = rota.distancia;
+        let segundos = rota.duracao;
+        const navegando = App.tela.atual === 'navegando';
+        if (navegando) {
+            // Com sinal ruim a distância não é confiável: fica a última.
+            if (!r || typeof r.restanteMetros !== 'number') return;
+            metros = r.restanteMetros;
+            segundos = rota.duracao * Math.min(1, metros / rota.distancia);
+        }
+        App.dom.tempo.textContent = App.util.tempo(Math.max(60, segundos));
+        App.dom.distancia.textContent = App.util.distanciaCurta(metros);
+        $('chegada').textContent = navegando
+            ? 'chegada às ' + new Date(Date.now() + segundos * 1000)
+                .toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            : '';
     }
 
     function alimentarInstrucoes() {
@@ -432,33 +476,31 @@
     const destinoDetalhe = $('destino-detalhe');
     const destinoCalcular = $('destino-calcular');
     const destinoLimpar = $('destino-limpar');
+    const destinoNome = $('destino-nome');
+    const rotaResumo = $('rota-resumo');
+    const rotaIniciar = $('rota-iniciar');
+    const NOME_PONTO = 'Ponto escolhido no mapa';
 
+    // Só o que muda a decisão de quem vai sair: se a rota ainda serve daqui
+    // e o que se perde sem internet. Distância e tempo estão no resumo.
     function descreverRota(rota, recalculadaAgora) {
-        const quando = new Date(rota.criadaEm).toLocaleString('pt-BR', {
-            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-        });
-        let texto = (rota.distancia / 1000).toFixed(1).replace('.', ',') + ' km, cerca de ' +
-            Math.max(1, Math.round(rota.duracao / 60)) + ' min. Calculada em ' + quando +
-            ' a partir de ' + rota.origem.latitude.toFixed(5) + ', ' +
-            rota.origem.longitude.toFixed(5) + '.';
-        if (!recalculadaAgora) {
-            texto += ' Rota salva: não foi recalculada a partir da posição atual.';
-        }
-        if (ultimaLeituraGPS) {
+        const avisos = [];
+        if (!recalculadaAgora && ultimaLeituraGPS) {
             const afastamento = window.NavegacaoGPS.distanciaMetros(
                 [ultimaLeituraGPS.latitude, ultimaLeituraGPS.longitude],
                 [rota.origem.latitude, rota.origem.longitude]);
             if (afastamento > 300) {
-                texto += ' Você está a ' + window.InstrucoesNavegacao
-                    .formatarDistancia(afastamento) + ' do ponto de origem dela.';
+                avisos.push('Ela começa a ' + window.InstrucoesNavegacao
+                    .formatarDistancia(afastamento) +
+                    ' de você. Para sair daqui, toque em "Recalcular".');
             }
         }
-        if (!rota.etapas.length) texto += ' Esta rota não tem etapas de navegação.';
+        if (!rota.etapas.length) avisos.push('Esta rota não tem etapas de navegação.');
         if (rotaSaiDoMapa(rota.coordenadas)) {
-            texto += ' Sem internet, parte do trajeto fica sem mapa de fundo; a linha da ' +
-                'rota, sua posição e as instruções continuam funcionando.';
+            avisos.push('Sem internet, parte do caminho fica sem mapa de fundo; a linha da ' +
+                'rota e as instruções continuam.');
         }
-        return texto;
+        return avisos.join(' ');
     }
 
     // Também roda quando a cobertura do mapa chega depois da rota salva.
@@ -472,15 +514,18 @@
     function mostrarDestino(e) {
         const problema = ['erro', 'sem-rede', 'aguardando-gps', 'fora-da-cobertura']
             .includes(e.estado);
+        destinoNome.textContent = e.destino ? e.destino.nome : 'Destino não marcado';
+        destinoCalcular.hidden = !e.destino;
         destinoEstado.classList.toggle('problema', problema);
         destinoEstado.textContent = e.mensagem;
         destinoDetalhe.textContent = e.rota
             ? descreverRota(e.rota, e.estado === 'pronta' && e.recalculadaAgora)
             : '';
-        destinoCalcular.hidden = !e.destino;
         destinoCalcular.disabled = e.estado === 'calculando';
-        destinoCalcular.textContent = e.rota ? 'Recalcular rota' : 'Calcular rota';
-        destinoLimpar.hidden = !e.destino;
+        destinoCalcular.textContent = e.rota ? 'Recalcular' : 'Calcular rota';
+        destinoCalcular.classList.toggle('btn--principal', !e.rota);
+        rotaIniciar.hidden = !e.rota;
+        rotaResumo.hidden = !e.rota;
 
         // Instruções, cartões, Simular e o alerta de desvio seguem a rota atual.
         const rota = e.rota || null;
@@ -496,27 +541,104 @@
                 acompanhadorDestino = window.InstrucoesNavegacao.criarAcompanhador(preparoDestino);
             }
             if (navegacaoGPS) navegacaoGPS.definirRota(rota ? coordenadas : null);
-            App.dom.distancia.textContent = rota ? App.util.km(rota.distancia) : '—';
-            App.dom.tempo.textContent = rota ? App.util.tempo(rota.duracao) : '—';
-            mensagemRota = rota
-                ? 'Rota até ' + rota.destino.nome + ': ' + App.dom.distancia.textContent +
-                    ' · ' + App.dom.tempo.textContent + ' estimados.'
-                : 'Escolha um destino pela busca ou tocando no mapa.';
-            atualizarStatus();
             alimentarInstrucoes();
         }
 
-        // Logo após calcular, mostra o trajeto inteiro: o mapa para de seguir
-        // o GPS até a pessoa tocar em "Centralizar" (ou "Localização").
-        if (e.estado === 'pronta' && e.recalculadaAgora && navegacaoGPS) {
-            navegacaoGPS.pararDeSeguir();
-            // No celular, o painel dá lugar ao mapa e às instruções.
-            if (App.sidebar.empilhado() && App.estado.pontos.length) {
-                App.sidebar.recolher(true);
-                mapa.fitBounds(L.latLngBounds(App.estado.pontos), { padding: [30, 30] });
+        // Recalcular no caminho não tira a pessoa da navegação.
+        const navegando = App.tela.atual === 'navegando' && rota;
+        if (!navegando) irPara(rota ? 'rota' : e.destino || problema ? 'destino' : 'inicio');
+        mostrarRestante(null);
+
+        if (e.estado === 'pronta' && e.recalculadaAgora) {
+            if (navegando) {
+                lembrarNavegacao(rota);
+                seguirPosicao();
+            } else {
+                mostrarRotaInteira();
             }
         }
     }
+
+    function pararDeSeguir() {
+        if (navegacaoGPS) navegacaoGPS.pararDeSeguir();
+        marcarSeguindo(false);
+    }
+
+    // Antes de sair, o trajeto inteiro na parte do mapa que está à vista.
+    function mostrarRotaInteira() {
+        if (!App.estado.pontos.length) return;
+        pararDeSeguir();
+        // Sem animação: o Leaflet ignora um enquadramento pedido no meio de outro.
+        mapa.fitBounds(L.latLngBounds(App.estado.pontos),
+            Object.assign({ animate: false }, App.tela.margens()));
+    }
+
+    function mostrarPonto(latLng, zoomMinimo) {
+        const zoom = Math.max(mapa.getZoom(), zoomMinimo);
+        mapa.fitBounds(L.latLngBounds([latLng]),
+            Object.assign({ maxZoom: zoom }, App.tela.margens()));
+    }
+
+    // ---- Navegação ----
+    // O iPhone pode recarregar a página no meio da viagem: a marca faz a
+    // navegação voltar sozinha, só para a mesma rota e por algumas horas.
+    const CHAVE_NAVEGANDO = 'offgrid:navegando';
+    const VALIDADE_NAVEGANDO_MS = 12 * 60 * 60 * 1000;
+
+    function lembrarNavegacao(rota) {
+        try {
+            if (rota) {
+                localStorage.setItem(CHAVE_NAVEGANDO,
+                    JSON.stringify({ rota: rota.criadaEm, desde: Date.now() }));
+            } else {
+                localStorage.removeItem(CHAVE_NAVEGANDO);
+            }
+        } catch (erro) {
+            console.warn('Não foi possível guardar o estado da navegação:', erro);
+        }
+    }
+
+    function estavaNavegando(rota) {
+        try {
+            const marca = JSON.parse(localStorage.getItem(CHAVE_NAVEGANDO));
+            return Boolean(marca && rota) && marca.rota === rota.criadaEm &&
+                Date.now() - marca.desde < VALIDADE_NAVEGANDO_MS;
+        } catch (erro) {
+            return false;
+        }
+    }
+
+    function irPara(tela) {
+        App.tela.definir(tela);
+        const navegando = tela === 'navegando';
+        rotaIniciar.textContent = navegando ? 'Encerrar' : 'Iniciar';
+        rotaIniciar.classList.toggle('btn--principal', !navegando);
+    }
+
+    function iniciarNavegacao() {
+        const rota = rotaDoAcompanhadorDestino;
+        if (!rota) return;
+        if (App.sim.timer) App.sim.parar();
+        lembrarNavegacao(rota);
+        mostrarEtapas(false);
+        mostrarRestante(null);
+        irPara('navegando');
+        alimentarInstrucoes();
+        seguirPosicao();
+    }
+
+    function encerrarNavegacao() {
+        lembrarNavegacao(null);
+        mostrarEtapas(false);
+        irPara('rota');
+        mostrarRestante(null);
+        mostrarRotaInteira();
+    }
+
+    rotaIniciar.addEventListener('click', () => {
+        if (App.tela.atual === 'navegando') encerrarNavegacao();
+        else iniciarNavegacao();
+    });
 
     let rotaDestino = null;
     let buscaDestino = null;
@@ -542,7 +664,14 @@
         listaResultados.hidden = true;
         listaResultados.textContent = '';
         buscaEstado.textContent = '';
-        rotaDestino.definirDestino(destino);
+        App.tela.sugerir(false);
+        campoBusca.value = destino.nome === NOME_PONTO ? '' : destino.nome;
+        campoBusca.blur();
+        const e = rotaDestino.definirDestino(destino);
+        if (e.estado === 'destino-definido') {
+            pararDeSeguir();
+            mostrarPonto([destino.latitude, destino.longitude], 13);
+        }
     }
 
     function mostrarResultados(r) {
@@ -574,33 +703,42 @@
         botaoBuscar.disabled = true;
         buscaEstado.classList.remove('problema');
         buscaEstado.textContent = 'Buscando...';
+        App.tela.sugerir(true);
         buscaDestino.buscar(campoBusca.value)
             .then(mostrarResultados)
             .finally(() => { botaoBuscar.disabled = false; });
     });
 
+    // As sugestões abrem com o campo e fecham quando a pessoa volta ao mapa.
+    campoBusca.addEventListener('focus', () => {
+        App.tela.sugerir(true);
+        campoBusca.select();
+    });
+    formBusca.addEventListener('keydown', evento => {
+        if (evento.key !== 'Escape') return;
+        App.tela.sugerir(false);
+        campoBusca.blur();
+    });
+    mapa.on('dragstart click', () => {
+        App.tela.sugerir(false);
+        campoBusca.blur();
+    });
+
     // "Escolher no mapa": o próximo toque no mapa define o destino.
-    // No celular o painel recolhe enquanto isso, para o mapa ocupar a tela.
     const dicaMapa = $('dica-mapa');
     let escolhendoNoMapa = false;
     function definirModoMapa(ligado) {
-        if (ligado !== escolhendoNoMapa && App.sidebar.empilhado()) {
-            App.sidebar.recolher(ligado);
-        }
-        dicaMapa.hidden = !ligado;
         escolhendoNoMapa = ligado;
-        botaoEscolherNoMapa.setAttribute('aria-pressed', String(ligado));
-        botaoEscolherNoMapa.classList.toggle('btn--active', ligado);
-        botaoEscolherNoMapa.textContent = ligado
-            ? 'Cancelar escolha no mapa'
-            : 'Escolher no mapa';
+        dicaMapa.hidden = !ligado;
         document.body.classList.toggle('escolhendo-destino', ligado);
+        App.tela.sugerir(false);
+        App.tela.medir();
     }
 
-    botaoEscolherNoMapa.addEventListener('click', () => definirModoMapa(!escolhendoNoMapa));
+    botaoEscolherNoMapa.addEventListener('click', () => definirModoMapa(true));
     $('dica-mapa-cancelar').addEventListener('click', () => {
         definirModoMapa(false);
-        botaoEscolherNoMapa.focus();
+        App.dom.btnToggle.focus();
     });
 
     mapa.on('click', evento => {
@@ -609,7 +747,7 @@
         escolherDestino({
             latitude: evento.latlng.lat,
             longitude: evento.latlng.lng,
-            nome: 'Ponto escolhido no mapa'
+            nome: NOME_PONTO
         });
     });
 
@@ -622,43 +760,44 @@
         instrRecalcular.disabled = true;
         instrRecalculoEstado.textContent = 'Calculando...';
         rotaDestino.calcular().then(e => {
-            if (e.estado === 'pronta') {
-                // Quem recalcula no caminho quer seguir viagem, não ver a rota inteira.
-                seguirPosicao();
-            }
             instrRecalculoEstado.textContent = e.estado === 'pronta' ? '' : e.mensagem;
         }).finally(() => { instrRecalcular.disabled = false; });
     });
 
     destinoLimpar.addEventListener('click', () => {
         if (rotaDestino) rotaDestino.limpar();
-        definirModoMapa(false);
+        campoBusca.value = '';
+        // O botão tocado some; focar o campo abriria o teclado no celular.
+        App.dom.btnToggle.focus();
     });
 
     // ---- Controles do visual novo ----
     App.tema.init();
-    App.sidebar.init();
+    App.tela.init();
     App.dom.btnSim.addEventListener('click', () => {
-        if (!App.estado.pontos.length) {
-            mensagemRota = 'Calcule uma rota até um destino para simular o percurso.';
-            atualizarStatus();
-            return;
-        }
         App.sim.toggle();
+        // No celular a lista cobriria o percurso simulado.
+        if (App.sim.timer && App.tela.estreita()) mostrarEtapas(false);
     });
 
-    // "Localização" aciona o botão "Centralizar" do próprio navegacao.js,
+    // O botão de localização aciona o "Centralizar" do próprio navegacao.js,
     // que retoma o acompanhamento; não abre outro GPS.
     function seguirPosicao() {
         const centralizar = mapa.getContainer().querySelector('.botao-centralizar');
-        if (centralizar) centralizar.click();
+        if (!centralizar) return;
+        centralizar.click();
+        marcarSeguindo(Boolean(ultimaLeituraGPS));
+    }
+    function marcarSeguindo(seguindo) {
+        App.dom.btnGps.setAttribute('aria-pressed', String(seguindo));
     }
     App.dom.btnGps.addEventListener('click', seguirPosicao);
+    mapa.on('dragstart', () => marcarSeguindo(false));
 
     // ---- GPS (único watchPosition, o de navegacao.js) ----
     // Começa sem rota: mostra a posição e serve de origem para o cálculo.
     // A rota entra depois, com definirRota(), quando o destino é calculado.
-    const cartaoGPS = $('cartao-gps');
+    const avisoGPS = $('aviso-gps');
     try {
         navegacaoGPS = window.NavegacaoGPS.iniciar({
             mapa: mapa,
@@ -688,12 +827,21 @@
                 }
 
                 App.dom.gps.textContent = texto;
-                cartaoGPS.classList.toggle('alerta', dados.estado === 'desvio');
+                // Sobre o mapa, só quando falta a posição; o resto está no menu.
+                const semPosicao = ['erro', 'indisponivel'].includes(dados.estado);
+                avisoGPS.hidden = !semPosicao;
+                if (semPosicao) {
+                    avisoGPS.textContent = texto;
+                    marcarSeguindo(false);
+                } else if (typeof dados.seguindo === 'boolean') {
+                    marcarSeguindo(dados.seguindo);
+                }
                 App.dom.gps.setAttribute('aria-live',
                     dados.estado === 'desvio' || dados.estado === 'erro'
                         ? 'assertive' : 'polite');
 
                 if (typeof dados.latitude === 'number') {
+                    const primeira = ultimaLeituraGPS === null;
                     ultimaLeituraGPS = {
                         latitude: dados.latitude,
                         longitude: dados.longitude,
@@ -701,6 +849,8 @@
                         timestamp: dados.timestamp,
                         recebidaEm: Date.now()
                     };
+                    // A rota salva pode ter aparecido antes da posição.
+                    if (primeira) atualizarDetalheRota();
                     alimentarInstrucoes();
                 } else if (dados.estado === 'erro' && acompanhadorAtivo()) {
                     mostrarInstrucoes(acompanhadorAtivo().marcarSemSinal());
@@ -713,9 +863,12 @@
     }
 
     // Sem internet, a última rota calculada continua disponível.
-    if (rotaDestino) rotaDestino.restaurar();
-    if (!rotaDestino || !rotaDestino.rotaAtual()) {
-        mensagemRota = 'Escolha um destino pela busca ou tocando no mapa.';
-        atualizarStatus();
+    if (rotaDestino) {
+        const salva = rotaDestino.restaurar().rota;
+        if (salva) {
+            campoBusca.value = salva.destino.nome === NOME_PONTO ? '' : salva.destino.nome;
+            if (estavaNavegando(salva)) iniciarNavegacao();
+            else mostrarRotaInteira();
+        }
     }
 })();
