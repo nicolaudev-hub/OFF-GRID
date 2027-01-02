@@ -105,7 +105,7 @@ test('tela inicial: só a busca sobre o mapa; o resto espera a hora certa', () =
     // Mapa offline, tema e situação do GPS ficam no menu, que começa fechado.
     const menu = HTML.slice(HTML.indexOf('<dialog'), HTML.indexOf('</dialog>'));
     assert.doesNotMatch(menu, /^<dialog[^>]*\bopen\b/);
-    for (const id of ['offline-baixar', 'btn-tema', 'conexao', 'gps', 'status']) {
+    for (const id of ['offline-baixar', 'conexao', 'gps', 'status']) {
         assert.match(menu, new RegExp('id="' + id + '"'), id);
     }
     // A instrução só aparece navegando.
@@ -166,6 +166,62 @@ test('rota calculada: um só enquadramento, com a margem dos cartões', () => {
     // Dois pedidos seguidos competem: o Leaflet ignora o segundo.
     assert.doesNotMatch(ler(path.join('js', 'rota-destino.js')), /fitBounds\(/);
     assert.match(APP, /animate: false \}, App\.tela\.margens\(\)/);
+});
+
+// theme.js com navegador mínimo: aparelho claro ou escuro e escolha salva.
+function criarTema(aparelhoClaro, salvo) {
+    const guardado = new Map(salvo ? [['tema', salvo]] : []);
+    const classes = new Set();
+    const aparelho = { matches: aparelhoClaro, addEventListener(_, f) { this.avisar = f; } };
+    const opcoes = ['auto', 'light', 'dark'].map(value => ({
+        value, checked: false, addEventListener(_, f) { this.mudar = f; }
+    }));
+    const contexto = {
+        App: { dom: { temas: opcoes } },
+        localStorage: {
+            getItem: c => guardado.has(c) ? guardado.get(c) : null,
+            setItem: (c, v) => guardado.set(c, v),
+            removeItem: c => guardado.delete(c)
+        },
+        document: {
+            body: { classList: { toggle: (c, l) => l ? classes.add(c) : classes.delete(c) } },
+            querySelector: () => null
+        },
+        getComputedStyle: () => ({ getPropertyValue: () => '' }),
+        window: { matchMedia: () => aparelho }
+    };
+    vm.runInNewContext(ler(path.join('js', 'theme.js')), contexto);
+    contexto.App.tema.init();
+    return { guardado, aparelho, opcoes, claro: () => classes.has('light'),
+        marcada: () => opcoes.find(o => o.checked).value };
+}
+
+test('tema: sem escolha segue o aparelho, inclusive quando ele muda', () => {
+    const t = criarTema(true);
+    assert.equal(t.marcada(), 'auto');
+    assert.equal(t.claro(), true);
+    t.aparelho.matches = false;
+    t.aparelho.avisar();
+    assert.equal(t.claro(), false);
+});
+
+test('tema: a escolha da pessoa vale mais que o aparelho e fica salva', () => {
+    const t = criarTema(true, 'dark');
+    assert.equal(t.marcada(), 'dark');
+    assert.equal(t.claro(), false);
+    t.aparelho.avisar();
+    assert.equal(t.claro(), false, 'o aparelho não desfaz a escolha');
+    t.opcoes[1].mudar();
+    assert.equal(t.claro(), true);
+    assert.equal(t.guardado.get('tema'), 'light');
+    t.opcoes[0].mudar();
+    assert.equal(t.guardado.has('tema'), false, 'automático não guarda nada');
+});
+
+test('tema: aplicado antes de desenhar, sem clarão ao abrir', () => {
+    const inicio = HTML.slice(HTML.indexOf('<body>'), HTML.indexOf('id="app"'));
+    assert.match(inicio, /localStorage\.getItem\('tema'\)/);
+    assert.match(inicio, /prefers-color-scheme: light/);
 });
 
 test('navegação: começa no toque em "Iniciar" e volta sozinha só para a mesma rota', () => {

@@ -1,31 +1,43 @@
 /* ============================================================
-   theme.js — alternância de tema claro/escuro.
-   Como o tema agora afeta o mapa inteiro (fundo + cores),
-   ao trocar recolorimos a rota e o marcador de GPS.
+   theme.js — tema claro, escuro ou automático (o do aparelho).
+   A classe "light" em <body> troca as cores da página; o mapa de
+   fundo acompanha. Sem escolha salva, vale o automático.
+   O começo de index.html aplica a mesma regra antes de desenhar.
    ============================================================ */
 
 App.tema = {
-    aplicar(claro) {
-        document.body.classList.toggle("light", claro);
+    CHAVE: "tema",
+    escolha: "auto", // "auto" | "light" | "dark"
+
+    lerEscolha() {
         try {
-            localStorage.setItem("tema", claro ? "light" : "dark");
-        } catch (_) {}
-        this.recolorir();
+            const salvo = localStorage.getItem(this.CHAVE);
+            return salvo === "light" || salvo === "dark" ? salvo : "auto";
+        } catch (_) {
+            return "auto";
+        }
     },
 
-    /* Reaplica as cores dependentes do tema nos elementos do mapa. */
-    recolorir() {
-        if (App.rota && App.rota.linha) {
-            App.rota.linha.setStyle({ color: App.mapa.corRota() });
-        }
-        if (App.gps && App.gps.marcador) {
-            App.gps.marcador.setStyle({ fillColor: App.mapa.corGps() });
-        }
+    escolher(escolha) {
+        this.escolha = escolha;
+        try {
+            if (escolha === "auto") localStorage.removeItem(this.CHAVE);
+            else localStorage.setItem(this.CHAVE, escolha);
+        } catch (_) {}
+        this.aplicar();
+    },
+
+    aplicar() {
+        const claro =
+            this.escolha === "auto"
+                ? this.aparelhoClaro.matches
+                : this.escolha === "light";
+        document.body.classList.toggle("light", claro);
         this.colorirBarra();
         if (App.fundo) App.fundo.aplicarTema();
     },
 
-    /* Barra do navegador no celular com a mesma cor do cabeçalho. */
+    /* Barra do navegador no celular com a mesma cor dos cartões. */
     colorirBarra() {
         const meta = document.querySelector('meta[name="theme-color"]');
         const cor = getComputedStyle(document.body)
@@ -35,15 +47,15 @@ App.tema = {
     },
 
     init() {
-        let salvo = "dark";
-        try {
-            salvo = localStorage.getItem("tema") || "dark";
-        } catch (_) {}
-        document.body.classList.toggle("light", salvo === "light");
-        this.colorirBarra();
+        this.aparelhoClaro = window.matchMedia("(prefers-color-scheme: light)");
+        // O aparelho pode trocar sozinho ao anoitecer, com o app aberto.
+        this.aparelhoClaro.addEventListener("change", () => this.aplicar());
 
-        App.dom.btnTema.addEventListener("click", () =>
-            this.aplicar(!document.body.classList.contains("light"))
-        );
+        this.escolha = this.lerEscolha();
+        App.dom.temas.forEach((opcao) => {
+            opcao.checked = opcao.value === this.escolha;
+            opcao.addEventListener("change", () => this.escolher(opcao.value));
+        });
+        this.aplicar();
     },
 };

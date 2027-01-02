@@ -85,6 +85,49 @@
     color: var(--ok);
 }
 
+/* ---------- Escolha entre opções ---------- */
+.opcoes {
+    display: flex;
+    padding: 4px;
+    background: var(--surface-3);
+    border-radius: 999px;
+}
+
+.opcoes label {
+    position: relative;
+    flex: 1;
+    cursor: pointer;
+}
+
+.opcoes input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.opcoes span {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-dim);
+    border-radius: 999px;
+}
+
+.opcoes input:checked + span {
+    color: #fff;
+    background: var(--acao);
+}
+
+.opcoes input:focus-visible + span {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 /* ---------- Etapas da rota ---------- */
 .steps {
     display: flex;
