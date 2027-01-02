@@ -197,17 +197,47 @@
     line-height: 1.4;
 }
 
-#salvos {
+.grupo {
+    position: relative;
     margin-top: 6px;
     padding-top: 10px;
     border-top: 1px solid var(--border);
 }
 
-#salvos h2 {
+.grupo h2 {
     padding: 0 12px 4px;
     font-size: 13.5px;
     font-weight: 600;
     color: var(--text-dim);
+}
+
+/* Alvo de 44 px sem afastar o título da lista. */
+.grupo__acao {
+    position: absolute;
+    top: -3px;
+    right: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--accent);
+    background: none;
+    border: 0;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+.grupo__acao + .destino-resultados {
+    margin-top: 8px;
+}
+
+/* Lista para reconhecer de relance: o endereço completo fica numa linha. */
+.grupo .destino-resultado__descricao {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ---------- Avisos sobre o mapa ---------- */

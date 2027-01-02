@@ -704,6 +704,10 @@
         fecharBusca(destino.nome);
         const e = rotaDestino.definirDestino(destino);
         if (e.estado === 'destino-definido') {
+            // Ponto marcado não tem endereço: as coordenadas o distinguem.
+            recentes.adicionar(destino.descricao ? destino
+                : Object.assign({}, destino, { descricao: coordenadasTexto.textContent }));
+            atualizarRecentes();
             pararDeSeguir();
             mostrarPonto([destino.latitude, destino.longitude], 13);
         }
@@ -736,7 +740,7 @@
             listaResultados.appendChild(item);
         });
         listaResultados.hidden = r.resultados.length === 0;
-        mostrarSalvos();
+        mostrarListas();
     }
 
     formBusca.addEventListener('submit', evento => {
@@ -863,10 +867,35 @@
             outras.filter(Boolean).map(r => r.coordenadas));
     }
 
-    // Com resultados de busca na tela, a lista de salvos só atrapalharia.
-    function mostrarSalvos() {
-        secaoSalvos.hidden = !salvos.length || !listaResultados.hidden;
+    // Com resultados de busca na tela, as outras listas só atrapalhariam.
+    function mostrarListas() {
+        const buscando = !listaResultados.hidden;
+        secaoSalvos.hidden = !salvos.length || buscando;
+        secaoRecentes.hidden = !listaRecentes.childElementCount || buscando;
     }
+
+    // ---- Destinos recentes ----
+    const recentes = window.DestinosRecentes.criar();
+    const secaoRecentes = $('recentes');
+    const listaRecentes = $('recentes-lista');
+
+    function atualizarRecentes() {
+        listaRecentes.textContent = '';
+        recentes.listar().forEach(destino => {
+            const item = document.createElement('li');
+            item.appendChild(linhaDeLugar(destino.nome, destino.descricao,
+                () => escolherDestino(destino)));
+            listaRecentes.appendChild(item);
+        });
+        mostrarListas();
+    }
+    atualizarRecentes();
+
+    $('recentes-limpar').addEventListener('click', () => {
+        recentes.limpar();
+        atualizarRecentes();
+        campoBusca.focus(); // o botão tocado sumiu
+    });
 
     function atualizarSalvos() {
         if (!trajetos) return Promise.resolve();
@@ -881,7 +910,7 @@
                     () => abrirTrajeto(salvo.id)));
                 listaSalvos.appendChild(item);
             });
-            mostrarSalvos();
+            mostrarListas();
             marcarSalvo();
         }).catch(erro => console.warn('Trajetos salvos indisponíveis:', erro));
     }
@@ -942,7 +971,7 @@
 
     // As sugestões abrem com o campo e fecham quando a pessoa volta ao mapa.
     campoBusca.addEventListener('focus', () => {
-        mostrarSalvos();
+        mostrarListas();
         App.tela.sugerir(true);
         campoBusca.select();
     });

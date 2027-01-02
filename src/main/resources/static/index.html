@@ -82,9 +82,15 @@
                         <small>ou segure o dedo no lugar, a qualquer momento</small>
                     </span>
                 </button>
-                <section id="salvos" aria-labelledby="titulo-salvos" hidden>
+                <section class="grupo" id="salvos" aria-labelledby="titulo-salvos" hidden>
                     <h2 id="titulo-salvos">Trajetos salvos</h2>
                     <ul id="salvos-lista" class="destino-resultados"></ul>
+                </section>
+                <section class="grupo" id="recentes" aria-labelledby="titulo-recentes" hidden>
+                    <h2 id="titulo-recentes">Destinos recentes</h2>
+                    <button type="button" class="grupo__acao" id="recentes-limpar"
+                            aria-label="Limpar destinos recentes">Limpar</button>
+                    <ul id="recentes-lista" class="destino-resultados"></ul>
                 </section>
             </div>
 
@@ -260,6 +266,7 @@
 <script src="./js/rota-destino.js"></script>
 <script src="./js/busca-destino.js"></script>
 <script src="./js/trajetos-salvos.js"></script>
+<script src="./js/destinos-recentes.js"></script>
 <script src="./js/registro-sw.js"></script>
 <script src="./js/download-mapa.js"></script>
 <!-- Mapa de fundo; as bibliotecas de ./maplibre/ entram depois, sob demanda -->
