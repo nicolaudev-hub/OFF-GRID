@@ -35,6 +35,15 @@
     download-mapa.js e registro-sw.js. Tiles locais em ./tiles/.
 -->
 <body>
+<!-- Antes de desenhar: sem isto, quem usa o tema claro vê um clarão escuro ao abrir.
+     A regra completa está em js/theme.js. -->
+<script>
+    try {
+        const tema = localStorage.getItem('tema') ||
+            (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.body.classList.toggle('light', tema === 'light');
+    } catch (erro) { /* sem armazenamento: theme.js decide */ }
+</script>
 <!-- Ícones da interface (traço na cor do texto) -->
 <svg class="icones" aria-hidden="true" width="0" height="0">
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
@@ -173,9 +182,12 @@
 
         <section aria-labelledby="titulo-aparencia">
             <h2 id="titulo-aparencia">Aparência</h2>
-            <div class="acoes">
-                <button type="button" class="btn" id="btn-tema">Alternar entre claro e escuro</button>
+            <div class="opcoes" role="radiogroup" aria-labelledby="titulo-aparencia">
+                <label><input type="radio" name="tema" value="auto"><span>Automático</span></label>
+                <label><input type="radio" name="tema" value="light"><span>Claro</span></label>
+                <label><input type="radio" name="tema" value="dark"><span>Escuro</span></label>
             </div>
+            <p class="note">Automático acompanha o tema do aparelho.</p>
         </section>
 
         <section aria-labelledby="titulo-situacao">

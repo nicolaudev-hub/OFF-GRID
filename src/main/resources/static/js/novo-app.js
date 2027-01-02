@@ -40,7 +40,7 @@
         stepsList: $('steps-list'),
         btnGps: $('btn-gps'),
         btnSim: $('btn-sim'),
-        btnTema: $('btn-tema'),
+        temas: document.querySelectorAll('input[name="tema"]'),
         btnToggle: $('btn-toggle')
     };
 

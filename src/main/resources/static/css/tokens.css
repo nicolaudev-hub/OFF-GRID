@@ -5,6 +5,8 @@
    ============================================================ */
 
 :root {
+    color-scheme: dark; /* campos e barras de rolagem do navegador */
+
     /* Tema escuro (padrão) */
     --bg: #0b0d12;
     --bg-grid: rgba(255, 255, 255, 0.02);
@@ -48,6 +50,8 @@
 }
 
 body.light {
+    color-scheme: light;
+
     --bg: #f4f6fb;
     --bg-grid: rgba(15, 23, 42, 0.03);
     --surface: #ffffff;
