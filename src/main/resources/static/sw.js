@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const VERSAO_APP = '17';
+const VERSAO_APP = '18';
 const VERSAO_TILES = '5ca315088105b9b6';
 // Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
 // mapa offline que já baixaram.
@@ -34,10 +34,9 @@ const RECURSOS_APP = [
     './leaflet/images/marker-shadow.png',
     './css/tokens.css',
     './css/base.css',
-    './css/sidebar.css',
     './css/components.css',
     './css/map.css',
-    './css/navegacao-novo.css',
+    './css/tela.css',
     './js/navegacao.js',
     './js/instrucoes.js',
     './js/rota-destino.js',
@@ -51,7 +50,7 @@ const RECURSOS_APP = [
     './js/map.js',
     './js/simulation.js',
     './js/theme.js',
-    './js/sidebar.js',
+    './js/tela.js',
     './js/novo-app.js',
     './tiles/manifesto.json'
 ];

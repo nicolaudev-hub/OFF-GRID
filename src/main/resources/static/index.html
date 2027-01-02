@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>OffGrid · Navegação offline</title>
     <meta name="description" content="Navegação por GPS que continua guiando sem internet: escolha o destino, calcule a rota e siga as instruções mesmo sem sinal.">
     <!-- Nome sugerido pelo iPhone ao adicionar à Tela de Início -->
@@ -22,10 +22,9 @@
     <link rel="stylesheet" href="./leaflet/leaflet.css">
     <link rel="stylesheet" href="./css/tokens.css">
     <link rel="stylesheet" href="./css/base.css">
-    <link rel="stylesheet" href="./css/sidebar.css">
     <link rel="stylesheet" href="./css/components.css">
     <link rel="stylesheet" href="./css/map.css">
-    <link rel="stylesheet" href="./css/navegacao-novo.css">
+    <link rel="stylesheet" href="./css/tela.css">
 </head>
 
 <!--
@@ -36,8 +35,109 @@
     download-mapa.js e registro-sw.js. Tiles locais em ./tiles/.
 -->
 <body>
-<div class="app" id="app">
-    <aside class="sidebar" id="sidebar">
+<!-- Ícones da interface (traço na cor do texto) -->
+<svg class="icones" aria-hidden="true" width="0" height="0">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-marcar" viewBox="0 0 24 24"><path d="M12 21s6.5-6.2 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
+    <symbol id="i-local" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle class="cheio" cx="12" cy="12" r="2.4"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/></symbol>
+</svg>
+
+<div class="app" id="app" data-tela="inicio">
+    <!-- Tudo o que flutua sobre o mapa. Cada tela (data-tela) mostra só o que usa:
+         inicio: busca · destino e rota: busca e cartão · navegando: instrução e cartão -->
+    <div class="camada">
+        <div class="topo" id="topo">
+            <form id="destino-busca" class="busca" role="search">
+                <button type="button" class="botao-icone" id="btn-toggle"
+                        aria-label="Abrir menu" aria-haspopup="dialog" aria-controls="menu">
+                    <svg><use href="#i-menu"/></svg>
+                </button>
+                <label class="visualmente-oculto" for="destino-texto">Buscar destino na região Sudeste</label>
+                <input id="destino-texto" type="search" autocomplete="off" enterkeyhint="search"
+                       minlength="3" maxlength="120" required placeholder="Para onde vamos?">
+                <button class="botao-icone" type="submit" id="destino-buscar" aria-label="Buscar">
+                    <svg><use href="#i-busca"/></svg>
+                </button>
+            </form>
+
+            <div class="sugestoes" id="sugestoes" hidden>
+                <p id="destino-busca-estado" aria-live="polite"></p>
+                <ul id="destino-resultados" class="destino-resultados" hidden></ul>
+                <button type="button" class="sugestao" id="destino-mapa">
+                    <svg><use href="#i-marcar"/></svg>
+                    Escolher no mapa
+                </button>
+            </div>
+
+            <div id="dica-mapa" class="dica-mapa" role="status" hidden>
+                <span>Toque no mapa para marcar o destino</span>
+                <button type="button" class="btn" id="dica-mapa-cancelar">Cancelar</button>
+            </div>
+
+            <section id="painel-instrucoes" class="painel-instrucoes" aria-labelledby="instr-destino">
+                <div id="instr-icone" class="instr-icone" aria-hidden="true">…</div>
+                <div class="instr-corpo">
+                    <p id="instr-distancia" class="instr-distancia"></p>
+                    <p id="instr-texto" class="instr-texto"></p>
+                    <p id="instr-seguinte" class="instr-seguinte"></p>
+                    <p id="instr-aviso" class="instr-aviso"></p>
+                    <div id="instr-recalculo" class="instr-recalculo" hidden>
+                        <button type="button" class="btn" id="instr-recalcular">Recalcular daqui</button>
+                        <p id="instr-recalculo-estado" role="status"></p>
+                    </div>
+                </div>
+                <p id="instr-destino" class="visualmente-oculto"></p>
+                <p id="instr-anuncio" class="visualmente-oculto" aria-live="polite"></p>
+            </section>
+
+            <p id="aviso-gps" class="aviso-mapa" role="status" hidden></p>
+            <p id="aviso-rede" class="aviso-mapa" role="status" hidden>Sem internet: usando o que está salvo no aparelho</p>
+            <p id="aviso-sem-mapa" class="aviso-mapa" role="status" hidden>
+                Sem mapa de fundo nesta área. A rota e o GPS continuam funcionando.
+            </p>
+        </div>
+
+        <section id="cartao-rota" class="cartao-rota" aria-labelledby="destino-nome" hidden>
+            <div class="cartao-rota__topo">
+                <div>
+                    <h2 id="destino-nome"></h2>
+                    <p class="rota-resumo" id="rota-resumo" hidden>
+                        <strong id="tempo"></strong>
+                        <span id="distancia"></span>
+                        <span id="chegada"></span>
+                    </p>
+                </div>
+                <button type="button" class="botao-icone" id="destino-limpar" aria-label="Limpar destino">
+                    <svg><use href="#i-fechar"/></svg>
+                </button>
+            </div>
+            <p id="destino-estado" aria-live="polite"></p>
+            <p id="destino-detalhe" class="note"></p>
+            <div class="acoes">
+                <button type="button" class="btn btn--principal" id="rota-iniciar" hidden>Iniciar</button>
+                <button type="button" class="btn" id="destino-calcular">Calcular rota</button>
+                <button type="button" class="btn" id="btn-etapas" aria-expanded="false"
+                        aria-controls="steps-wrap" hidden>Etapas</button>
+            </div>
+            <div class="steps" id="steps-wrap" hidden>
+                <ol class="steps__list" id="steps-list" aria-label="Etapas da rota"></ol>
+                <button type="button" class="btn" id="btn-sim">Simular o percurso</button>
+            </div>
+        </section>
+    </div>
+
+    <main class="map-wrap">
+        <div id="mapa"></div>
+    </main>
+
+    <button type="button" class="botao-local" id="btn-gps" aria-label="Seguir minha localização"
+            aria-pressed="false">
+        <svg><use href="#i-local"/></svg>
+    </button>
+
+    <dialog class="menu" id="menu" aria-labelledby="menu-titulo">
         <header class="brand">
             <span class="brand__mark" aria-hidden="true">
                 <svg viewBox="0 0 32 32" fill="none"
@@ -54,144 +154,51 @@
                           fill="rgba(91,140,255,0.45)"/>
                 </svg>
             </span>
-            <div>
-                <h1 class="brand__title">OffGrid</h1>
-                <p class="brand__subtitle">Navegação offline</p>
-            </div>
-            <button type="button" class="brand__toggle" id="btn-toggle"
-                    title="Expandir/recolher" aria-label="Painel de opções"
-                    aria-controls="sidebar" aria-expanded="true">
-                ☰
+            <h1 class="brand__title" id="menu-titulo">OffGrid</h1>
+            <button type="button" class="botao-icone" id="menu-fechar" aria-label="Fechar menu">
+                <svg><use href="#i-fechar"/></svg>
             </button>
         </header>
 
-        <section class="painel" aria-labelledby="titulo-destino">
-            <h2 class="painel__titulo" id="titulo-destino">Para onde vamos?</h2>
-            <form id="destino-busca" class="destino-busca" role="search">
-                <label for="destino-texto">Buscar destino na região Sudeste</label>
-                <div class="destino-busca__linha">
-                    <input id="destino-texto" type="search" autocomplete="off"
-                           minlength="3" maxlength="120" required
-                           placeholder="Cidade, endereço ou lugar">
-                    <button class="btn" type="submit" id="destino-buscar">Buscar</button>
-                </div>
-            </form>
-            <p id="destino-busca-estado" aria-live="polite"></p>
-            <ul id="destino-resultados" class="destino-resultados" hidden></ul>
-            <button type="button" class="btn destino-mapa" id="destino-mapa" aria-pressed="false">
-                Escolher no mapa
-            </button>
-            <p id="destino-estado" aria-live="polite"></p>
-            <p id="destino-detalhe" class="note"></p>
-            <div class="destino-acoes">
-                <button type="button" class="btn" id="destino-calcular" hidden>
-                    Calcular rota
-                </button>
-                <button type="button" class="btn" id="destino-limpar" hidden>
-                    Limpar destino
-                </button>
-            </div>
-            <p class="note">
-                A rota parte da sua posição atual (GPS) e aparece em azul. O cálculo
-                exige internet; a última rota fica salva neste aparelho e aparece sem
-                internet. Busca: dados © colaboradores do OpenStreetMap (Nominatim).
-            </p>
-        </section>
-
-        <section class="stats">
-            <article class="stat">
-                <span class="stat__label">Conexão</span>
-                <span class="stat__value" id="conexao">
-                    <span class="dot"></span>Verificando
-                </span>
-            </article>
-            <article class="stat">
-                <span class="stat__label">Distância</span>
-                <span class="stat__value" id="distancia">—</span>
-            </article>
-            <article class="stat">
-                <span class="stat__label">Tempo estimado</span>
-                <span class="stat__value" id="tempo">—</span>
-            </article>
-            <article class="stat" id="cartao-gps">
-                <span class="stat__label">GPS</span>
-                <span class="stat__value" id="gps">Não iniciado</span>
-            </article>
-        </section>
-
-        <div class="status" id="status" role="status" aria-live="polite">
-            Inicializando o mapa…
-        </div>
-
-        <div class="actions">
-            <button type="button" class="btn" id="btn-gps"
-                    title="Voltar a seguir sua posição no mapa">
-                <span aria-hidden="true">📍</span> Localização
-            </button>
-            <button type="button" class="btn" id="btn-sim">
-                <span aria-hidden="true">▶</span> Simular
-            </button>
-            <button type="button" class="btn btn--ghost" id="btn-tema"
-                    title="Alternar tema" aria-label="Alternar tema">
-                🌓
-            </button>
-        </div>
-
-        <section class="steps" id="steps-wrap" hidden>
-            <h2 class="steps__title" id="steps-titulo">Instruções da rota</h2>
-            <ol class="steps__list" id="steps-list"></ol>
-        </section>
-
-        <section class="painel" aria-labelledby="titulo-offline">
-            <h2 class="painel__titulo" id="titulo-offline">Mapa offline</h2>
+        <section aria-labelledby="titulo-offline">
+            <h2 id="titulo-offline">Mapa offline</h2>
             <p id="offline-estado" aria-live="polite">Verificando...</p>
             <progress id="offline-progresso" max="100" value="0" hidden></progress>
             <p id="offline-detalhe" class="note"></p>
-            <div class="actions">
+            <div class="acoes">
                 <button id="offline-baixar" class="btn" type="button" disabled>Baixar mapa offline</button>
                 <button id="offline-cancelar" class="btn" type="button" hidden>Cancelar</button>
             </div>
         </section>
 
-        <p class="note">
-            Com internet, o mapa de fundo cobre todo o Sudeste; sem internet, só a
-            região baixada em "Mapa offline". O mapa acompanha sua posição; arraste para explorar e use
-            "Localização" para voltar a seguir. Tocar numa instrução mostra o
-            ponto no mapa. O GPS exige HTTPS no celular.
-        </p>
-    </aside>
-
-    <div class="resizer" id="resizer" role="separator"
-         aria-orientation="vertical" tabindex="0"
-         aria-label="Redimensionar painel lateral"></div>
-
-    <main class="map-wrap">
-        <section id="painel-instrucoes" class="painel-instrucoes" aria-labelledby="instr-destino">
-            <div id="instr-icone" class="instr-icone" aria-hidden="true">…</div>
-            <div class="instr-corpo">
-                <p id="instr-destino" class="instr-destino">Sem destino definido</p>
-                <p id="instr-texto" class="instr-texto">Escolha um destino para ver as instruções.</p>
-                <p class="instr-detalhe">
-                    <span id="instr-distancia"></span><span id="instr-restante"></span>
-                </p>
-                <p id="instr-seguinte" class="instr-seguinte"></p>
-                <p id="instr-aviso" class="instr-aviso"></p>
-                <div id="instr-recalculo" class="instr-recalculo" hidden>
-                    <button type="button" class="btn" id="instr-recalcular">Recalcular daqui</button>
-                    <p id="instr-recalculo-estado" role="status"></p>
-                </div>
+        <section aria-labelledby="titulo-aparencia">
+            <h2 id="titulo-aparencia">Aparência</h2>
+            <div class="acoes">
+                <button type="button" class="btn" id="btn-tema">Alternar entre claro e escuro</button>
             </div>
-            <p id="instr-anuncio" class="visualmente-oculto" aria-live="polite"></p>
         </section>
-        <div id="dica-mapa" class="dica-mapa" role="status" hidden>
-            <span>Toque no mapa para marcar o destino</span>
-            <button type="button" class="btn" id="dica-mapa-cancelar">Cancelar</button>
-        </div>
-        <div id="mapa"></div>
-        <p id="aviso-sem-mapa" class="aviso-sem-mapa" role="status" hidden>
-            Sem mapa de fundo nesta área. A rota e o GPS continuam funcionando.
+
+        <section aria-labelledby="titulo-situacao">
+            <h2 id="titulo-situacao">Situação</h2>
+            <dl class="situacao">
+                <dt>Conexão</dt>
+                <dd id="conexao">Verificando</dd>
+                <dt>GPS</dt>
+                <dd id="gps">Não iniciado</dd>
+            </dl>
+            <p id="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <p class="note">
+            Calcular rotas e buscar lugares exige internet. A última rota fica salva neste
+            aparelho e continua guiando sem sinal. Com internet, o mapa cobre todo o Sudeste;
+            sem internet, só a região baixada em "Mapa offline".
         </p>
-    </main>
+        <p class="note">
+            Busca e mapa: dados © colaboradores do OpenStreetMap. Feito com Leaflet, MapLibre,
+            OSRM e Nominatim.
+        </p>
+    </dialog>
 </div>
 
 <script src="./leaflet/leaflet.js"></script>
@@ -211,7 +218,7 @@
 <script src="./js/map.js"></script>
 <script src="./js/simulation.js"></script>
 <script src="./js/theme.js"></script>
-<script src="./js/sidebar.js"></script>
+<script src="./js/tela.js"></script>
 <!-- Ligação entre o visual novo e a navegação -->
 <script src="./js/novo-app.js"></script>
 </body>

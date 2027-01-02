@@ -1,10 +1,8 @@
 /* ============================================================
-   map.css — container do mapa, overrides do Leaflet e responsivo
+   map.css — container do mapa, overrides do Leaflet
    ============================================================ */
 
 .map-wrap {
-    position: relative;
-    min-width: 0;
     /* grade sutil de fundo: aparece quando não há tiles (offline) e
        acompanha o tema claro/escuro, corrigindo o dark mode parcial */
     background-color: var(--bg);
@@ -47,7 +45,9 @@
 
 .leaflet-bar {
     border: none;
-    box-shadow: var(--shadow-sm);
+    border-radius: 14px;
+    box-shadow: var(--sombra);
+    overflow: hidden;
 }
 
 .leaflet-bar a {
@@ -60,6 +60,11 @@
     background: var(--surface-3);
 }
 
+.leaflet-bar a.leaflet-disabled {
+    background: var(--surface-2);
+    color: var(--text-faint);
+}
+
 .leaflet-control-attribution {
     background: var(--surface-2) !important;
     color: var(--text-dim) !important;
@@ -70,43 +75,19 @@
     color: var(--accent);
 }
 
-/* ---------- Responsivo ---------- */
-@media (max-width: 760px) {
-    /* empilha: sidebar em cima (recolhível), mapa embaixo; some o resizer */
-    .app {
-        grid-template-columns: 1fr !important;
-        grid-template-rows: auto 1fr;
-    }
+/* Créditos e zoom sobem junto com o cartão da rota. */
+.leaflet-bottom {
+    bottom: calc(var(--baixo) + env(safe-area-inset-bottom));
+}
 
-    .resizer {
+/* navegacao.js cria este botão; aqui quem o aciona é o da página (#btn-gps). */
+.leaflet-container .botao-centralizar {
+    display: none;
+}
+
+/* No celular o zoom é com os dedos: menos botões sobre o mapa. */
+@media (max-width: 760px), (pointer: coarse) {
+    .leaflet-control-zoom {
         display: none;
-    }
-
-    .sidebar {
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-        max-height: 55vh;
-    }
-
-    .brand__toggle {
-        display: grid;
-        place-items: center;
-    }
-
-    /* estado recolhido: só o cabeçalho visível */
-    .app.sidebar-collapsed .sidebar > :not(.brand) {
-        display: none;
-    }
-
-    .app.sidebar-collapsed {
-        grid-template-rows: auto 1fr;
-    }
-
-    .stats {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .steps__list {
-        max-height: 30vh;
     }
 }

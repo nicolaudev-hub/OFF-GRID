@@ -1,0 +1,443 @@
+/* ============================================================
+   tela.css — o mapa ocupa a tela e o resto flutua sobre ele.
+   Celular: busca ou instrução em cima, cartão da rota embaixo.
+   Telas largas: tudo numa coluna à esquerda.
+   js/tela.js informa em --baixo a altura coberta pelo cartão.
+   ============================================================ */
+
+.app {
+    --margem: 12px;
+    --coluna: 400px;
+    --baixo: 0px;
+    /* O contorno separa os cartões do mapa quando os dois são escuros */
+    --sombra: 0 0 0 1px var(--border), 0 4px 16px rgba(0, 0, 0, 0.25);
+
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+.map-wrap {
+    position: absolute;
+    inset: 0;
+}
+
+/* Não bloqueia o mapa: só os filhos recebem toques. */
+.camada {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--margem);
+    padding: calc(var(--margem) + env(safe-area-inset-top)) var(--margem) 0;
+    pointer-events: none;
+}
+
+.topo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.topo > *,
+.cartao-rota {
+    pointer-events: auto;
+}
+
+/* ---------- O que cada tela mostra ---------- */
+.app:not([data-tela="navegando"]) .painel-instrucoes,
+.app[data-tela="navegando"] .busca,
+.app[data-tela="navegando"] .sugestoes,
+.app[data-tela="navegando"] #destino-limpar,
+.app[data-tela="navegando"] #destino-calcular,
+.app[data-tela="navegando"] #btn-sim,
+.app[data-tela="navegando"] #destino-estado,
+.app[data-tela="navegando"] #destino-detalhe,
+.escolhendo-destino .busca,
+.escolhendo-destino .sugestoes,
+.escolhendo-destino .cartao-rota {
+    display: none;
+}
+
+/* ---------- Busca ---------- */
+.busca {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    background: var(--surface);
+    border-radius: 999px;
+    box-shadow: var(--sombra);
+}
+
+.busca:focus-within {
+    box-shadow: var(--sombra), 0 0 0 2px var(--accent);
+}
+
+.busca input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px;
+    font: inherit;
+    font-size: 16px; /* menos que isso, o iPhone amplia a página ao focar */
+    color: var(--text);
+    background: none;
+    border: 0;
+    outline: 0;
+    appearance: none;
+}
+
+.busca input::placeholder {
+    color: var(--text-dim);
+}
+
+.sugestoes {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 6px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--sombra);
+    overflow-y: auto;
+}
+
+#destino-busca-estado {
+    padding: 8px 12px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--text-dim);
+}
+
+#destino-busca-estado.problema {
+    color: var(--danger);
+}
+
+#destino-busca-estado:empty {
+    display: none;
+}
+
+.destino-resultados {
+    padding: 0;
+    list-style: none;
+}
+
+.destino-resultado,
+.sugestao {
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 12px;
+    font: inherit;
+    text-align: left;
+    color: var(--text);
+    background: none;
+    border: 0;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+.destino-resultado {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+}
+
+.sugestao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.sugestao svg {
+    color: var(--accent);
+}
+
+.destino-resultado:focus-visible,
+.sugestao:focus-visible {
+    outline-offset: -2px;
+}
+
+.destino-resultado__nome {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.destino-resultado__descricao {
+    font-size: 13px;
+    color: var(--text-dim);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Avisos sobre o mapa ---------- */
+.dica-mapa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 6px 6px 18px;
+    font-size: 14.5px;
+    font-weight: 600;
+    background: var(--surface);
+    border-radius: 28px;
+    box-shadow: var(--sombra);
+}
+
+.topo > .aviso-mapa {
+    align-self: center;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--text);
+    background: var(--surface);
+    border-radius: 16px;
+    box-shadow: var(--sombra);
+    pointer-events: none; /* não atrapalha arrastar o mapa */
+}
+
+.escolhendo-destino .leaflet-container {
+    cursor: crosshair;
+}
+
+/* ---------- Instrução durante a navegação ---------- */
+.painel-instrucoes {
+    display: flex;
+    gap: 14px;
+    padding: 14px 16px;
+    color: #fff;
+    background: var(--instrucao);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--sombra);
+}
+
+.painel-instrucoes.alerta {
+    background: var(--instrucao-alerta);
+}
+
+.instr-icone {
+    flex: 0 0 44px;
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+}
+
+.instr-corpo {
+    flex: 1;
+    min-width: 0;
+}
+
+.instr-corpo p:empty {
+    display: none;
+}
+
+.instr-distancia {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+}
+
+.instr-texto {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.instr-seguinte,
+.instr-aviso {
+    margin-top: 5px;
+    font-size: 13.5px;
+    line-height: 1.4;
+}
+
+.instr-aviso {
+    font-weight: 600;
+}
+
+.instr-recalculo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 10px;
+    font-size: 13.5px;
+}
+
+/* ---------- Cartão do destino e da rota ---------- */
+.cartao-rota {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    max-height: 62dvh;
+    flex-shrink: 0;
+    margin: 0 calc(-1 * var(--margem));
+    padding: 16px 16px calc(14px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: var(--sombra);
+}
+
+.cartao-rota__topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.cartao-rota__topo .botao-icone {
+    margin: -8px -8px -8px 0;
+}
+
+.cartao-rota h2 {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.rota-resumo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    font-size: 15px;
+    color: var(--text-dim);
+}
+
+.rota-resumo strong {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+}
+
+/* Navegando, o tempo que falta importa mais que o nome do destino. */
+.app[data-tela="navegando"] .cartao-rota h2 {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-dim);
+}
+
+#destino-estado {
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.cartao-rota p:empty {
+    display: none;
+}
+
+.cartao-rota .acoes .btn {
+    flex: 1 1 auto;
+}
+
+/* ---------- Seguir a localização ---------- */
+.botao-local {
+    position: absolute;
+    right: var(--margem);
+    bottom: calc(var(--baixo) + 34px + env(safe-area-inset-bottom));
+    z-index: 1;
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--text-dim);
+    background: var(--surface);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: var(--sombra);
+    cursor: pointer;
+}
+
+.botao-local[aria-pressed="true"] {
+    color: var(--gps);
+}
+
+/* ---------- Telas largas ---------- */
+@media (min-width: 761px) {
+    .app {
+        --margem: 16px;
+    }
+
+    .camada {
+        right: auto;
+        width: calc(var(--coluna) + 2 * var(--margem));
+        justify-content: flex-start;
+        padding-bottom: var(--margem);
+    }
+
+    .topo {
+        flex-shrink: 0;
+        max-height: 70dvh;
+    }
+
+    .topo > .aviso-mapa {
+        align-self: stretch;
+        text-align: left;
+    }
+
+    .cartao-rota {
+        flex-shrink: 1;
+        max-height: none;
+        margin: 0;
+        padding: 16px;
+        border-radius: var(--radius-lg);
+    }
+
+    .botao-local {
+        bottom: 116px; /* acima do zoom */
+    }
+}
+
+/* Celular deitado: coluna estreita, para a posição (no centro) ficar à vista. */
+@media (min-width: 761px) and (max-height: 500px) {
+    .app {
+        --margem: 10px;
+        --coluna: 310px;
+    }
+
+    .topo {
+        max-height: none;
+    }
+
+    .cartao-rota {
+        flex-shrink: 0;
+        max-height: 100%;
+        gap: 6px;
+        padding: 12px;
+    }
+
+    .cartao-rota .btn {
+        padding: 0 12px;
+    }
+
+    .painel-instrucoes {
+        padding: 10px 12px;
+    }
+}
+
+@media (min-width: 761px) and (pointer: coarse) {
+    .botao-local {
+        bottom: calc(34px + env(safe-area-inset-bottom)); /* sem botões de zoom */
+    }
+}
+
+/* Em tela de toque o destaque ficaria preso depois do toque. */
+@media (hover: hover) {
+    .destino-resultado:hover,
+    .sugestao:hover {
+        background: var(--surface-3);
+    }
+}

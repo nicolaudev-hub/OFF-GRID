@@ -189,14 +189,14 @@ test('calcular: origem é o GPS atual e o destino é o escolhido', async () => {
     assert.ok(amb.principalIntacta());
 });
 
-test('calcular: desenha a rota, enquadra o mapa e salva no aparelho', async () => {
+test('calcular: desenha a rota e salva no aparelho', async () => {
     const amb = criarAmbiente();
     amb.destino.definirDestino(PORTARIA);
     await amb.destino.calcular();
     const linhas = amb.camadasDestino().filter(c => c.tipo === 'polyline');
     assert.equal(linhas.length, 1);
     assert.ok(linhas[0].latLngs.length > 100);
-    assert.equal(amb.mapa.enquadramentos, 1);
+    assert.equal(amb.mapa.enquadramentos, 0, 'quem enquadra é a página');
     const salva = JSON.parse(amb.armazenamento.getItem(amb.RotaDestino.CHAVE_ARMAZENAMENTO));
     assert.equal(salva.formato, 1);
     assert.equal(salva.destino.nome, 'Portaria do parque');
