@@ -109,6 +109,7 @@
         const via = nomeVia(etapa);
         const naVia = via ? ' na ' + via : '';
         const pelaVia = via ? ' pela ' + via : '';
+        const retorno = mod === 'uturn';
 
         switch (m.tipo) {
             case 'depart':
@@ -120,7 +121,7 @@
                 let frase;
                 if (mod === 'uturn') frase = 'faça o retorno';
                 else if (mod === 'straight') frase = 'siga em frente';
-                else frase = 'vire ' + (DIRECAO[mod] || '');
+                else frase = DIRECAO[mod] ? 'vire ' + DIRECAO[mod] : 'vire';
                 if (m.tipo === 'end of road') frase = 'no fim da via, ' + frase;
                 return frase + naVia;
             }
@@ -130,18 +131,28 @@
                 return (mod === 'uturn' ? 'faça o retorno' :
                     mod && mod !== 'straight' ? 'siga ' + lado(mod) : 'continue') + pelaVia;
             case 'fork':
+                if (retorno) return 'na bifurcação, faça o retorno' + naVia;
                 return 'na bifurcação, mantenha-se ' + lado(mod) + naVia;
             case 'merge':
+                if (retorno) return 'faça o retorno' + naVia;
                 return via ? 'entre ' + lado(mod) + naVia : 'entre na via ' + lado(mod);
             case 'on ramp':
+                if (retorno) return 'faça o retorno pelo acesso' + naVia;
                 return 'pegue o acesso ' + lado(mod) + naVia;
             case 'off ramp':
+                if (retorno) return 'pegue a saída e faça o retorno' + naVia;
                 return 'pegue a saída ' + lado(mod) + naVia;
             case 'roundabout':
             case 'rotary':
                 return m.saida
                     ? 'na rotatória, pegue a ' + m.saida + 'ª saída' + naVia
                     : 'entre na rotatória';
+            case 'roundabout turn':
+                // Rotatória pequena, tratada pelo OSRM como um cruzamento.
+                if (retorno) return 'na rotatória, faça o retorno' + naVia;
+                return (mod && mod !== 'straight'
+                    ? 'na rotatória, vire ' + lado(mod)
+                    : 'na rotatória, siga em frente') + naVia;
             case 'exit roundabout':
             case 'exit rotary':
                 return 'saia da rotatória' + naVia;

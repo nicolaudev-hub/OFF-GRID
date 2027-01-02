@@ -110,11 +110,12 @@ test('dados: o preparo não altera a geometria recebida', () => {
 
 // ---- Textos ----
 
+const etapa = (tipo, modificador, nome, extras) => ({
+    nome: nome || '', ref: '', manobra: Object.assign(
+        { tipo: tipo, modificador: modificador }, extras)
+});
+
 test('texto: frases vêm dos campos do OSRM', () => {
-    const etapa = (tipo, modificador, nome, extras) => ({
-        nome: nome || '', ref: '', manobra: Object.assign(
-            { tipo: tipo, modificador: modificador }, extras)
-    });
     assert.equal(I.descrever(etapa('turn', 'left', 'Rua A')), 'vire à esquerda na Rua A');
     assert.equal(I.descrever(etapa('turn', 'slight right')), 'vire levemente à direita');
     assert.equal(I.descrever(etapa('fork', 'slight right')), 'na bifurcação, mantenha-se à direita');
@@ -123,6 +124,21 @@ test('texto: frases vêm dos campos do OSRM', () => {
         'na rotatória, pegue a 3ª saída');
     // Tipo desconhecido não vira uma conversão inventada.
     assert.equal(I.descrever(etapa('notification', 'left')), 'siga a rota');
+});
+
+test('texto: o retorno nunca vira "em frente", em nenhum tipo de manobra', () => {
+    assert.equal(I.descrever(etapa('on ramp', 'uturn', 'Rodovia X')),
+        'faça o retorno pelo acesso na Rodovia X');
+    const tipos = ['turn', 'end of road', 'continue', 'fork', 'merge', 'on ramp', 'off ramp', 'roundabout turn'];
+    for (const tipo of tipos) {
+        const retorno = I.descrever(etapa(tipo, 'uturn', 'Rua A'));
+        assert.match(retorno, /retorno/, tipo);
+        assert.doesNotMatch(retorno, /em frente/, tipo);
+        // O lado falado é sempre o lado da manobra.
+        assert.match(I.descrever(etapa(tipo, 'left')), /à esquerda/, tipo);
+        assert.match(I.descrever(etapa(tipo, 'sharp right')), /à direita/, tipo);
+    }
+    assert.equal(I.descrever(etapa('roundabout turn', 'straight')), 'na rotatória, siga em frente');
 });
 
 test('texto: distâncias arredondadas', () => {
