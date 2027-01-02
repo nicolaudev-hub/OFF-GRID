@@ -58,10 +58,13 @@ test('salvar a mesma rota de novo não duplica; renomear mantém a rota', async 
     await t.salvar(rota(1, 'Lima Duarte'), 'A');
     await t.salvar(rota(1, 'Lima Duarte'), 'B');
     assert.equal((await t.listar()).length, 1);
-    await t.renomear('1', 'C');
-    assert.equal((await t.listar())[0].nome, 'C');
+    await t.atualizar('1', { nome: 'C' });
+    await t.atualizar('1', { comMapa: true });
+    const [resumo] = await t.listar();
+    assert.equal(resumo.nome, 'C');
+    assert.equal(resumo.comMapa, true);
     assert.equal((await t.abrir('1')).criadaEm, 1);
-    await assert.rejects(t.renomear('7', 'X'), /não encontrado/);
+    await assert.rejects(t.atualizar('7', { nome: 'X' }), /não encontrado/);
 });
 
 test('apagar remove só o trajeto pedido, sem deixar sobras', async () => {

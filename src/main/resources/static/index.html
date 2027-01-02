@@ -133,6 +133,10 @@
             </div>
             <p id="destino-estado" aria-live="polite"></p>
             <p id="destino-detalhe" class="note"></p>
+            <div class="mapa-trajeto" id="mapa-trajeto" hidden>
+                <p id="mapa-trajeto-estado" role="status"></p>
+                <button type="button" class="btn" id="mapa-trajeto-acao"></button>
+            </div>
             <div class="acoes">
                 <button type="button" class="btn btn--principal" id="rota-iniciar" hidden>Iniciar</button>
                 <button type="button" class="btn" id="destino-calcular">Calcular rota</button>
@@ -161,6 +165,10 @@
             <label for="trajeto-nome">Nome</label>
             <input id="trajeto-nome" type="text" maxlength="60" autocomplete="off" required>
             <p class="note">Fica neste aparelho e abre sem internet.</p>
+            <label class="marcar" id="trajeto-com-mapa-linha">
+                <input type="checkbox" id="trajeto-com-mapa" checked>
+                <span>Baixar também o mapa do caminho</span>
+            </label>
             <p id="trajeto-estado" class="problema" role="status"></p>
             <div class="acoes">
                 <button type="submit" class="btn btn--principal" id="trajeto-salvar">Salvar</button>
@@ -228,7 +236,8 @@
         <p class="note">
             Calcular rotas e buscar lugares exige internet. A última rota fica salva neste
             aparelho e continua guiando sem sinal. Com internet, o mapa cobre todo o Sudeste;
-            sem internet, só a região baixada em "Mapa offline".
+            sem internet, só o caminho dos trajetos salvos com mapa e a região baixada em
+            "Mapa offline".
         </p>
         <p class="note">
             Busca e mapa: dados © colaboradores do OpenStreetMap. Feito com Leaflet, MapLibre,
@@ -248,6 +257,7 @@
 <script src="./js/download-mapa.js"></script>
 <!-- Mapa de fundo; as bibliotecas de ./maplibre/ entram depois, sob demanda -->
 <script src="./js/estilo-mapa.js"></script>
+<script src="./js/mapa-trajeto.js"></script>
 <script src="./js/mapa-fundo.js"></script>
 <!-- Visual novo: só os módulos que não criam mapa nem GPS -->
 <script src="./js/config.js"></script>

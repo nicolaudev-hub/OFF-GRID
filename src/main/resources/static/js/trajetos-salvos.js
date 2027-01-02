@@ -82,11 +82,13 @@
             return resumo;
         }
 
-        async function renomear(id, nome) {
+        // mudancas: { nome, comMapa } — só o que mudou.
+        async function atualizar(id, mudancas) {
             const cache = await abrirCache();
             const resumo = await ler(cache, urlResumo(id));
             if (!resumo) throw new Error('Trajeto não encontrado neste aparelho.');
-            resumo.nome = normalizarNome(nome, resumo.nome);
+            if ('nome' in mudancas) resumo.nome = normalizarNome(mudancas.nome, resumo.nome);
+            if ('comMapa' in mudancas) resumo.comMapa = Boolean(mudancas.comMapa);
             await gravar(cache, urlResumo(id), resumo);
             return resumo;
         }
@@ -101,7 +103,7 @@
             await cache.delete(urlRota(id));
         }
 
-        return { listar, salvar, renomear, abrir, apagar };
+        return { listar, salvar, atualizar, abrir, apagar };
     }
 
     global.TrajetosSalvos = Object.freeze({

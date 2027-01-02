@@ -1,46 +1,50 @@
-# Proposta: mapa offline do corredor da rota
+# Mapa offline do caminho de um trajeto
 
-**Situação:** proposta, ainda não implementada.
+**Situação:** implementado em `js/mapa-trajeto.js`, junto dos trajetos salvos
+(`js/trajetos-salvos.js`).
 
-## O que falta
+## Como funciona
 
-Com internet, o fundo cobre todo o Sudeste (mapa vetorial). Sem internet, só a
-região da primeira viagem, que é o que o botão "Baixar mapa offline" guarda. Quem
-sai de Juiz de Fora para Ouro Preto perde o fundo no caminho se ficar sem sinal.
-A linha da rota, o GPS e as instruções continuam.
+Ao salvar um trajeto (estrela no cartão da rota), o app baixa só os pedaços do
+mapa (tiles) ao longo dele, em vez do Sudeste inteiro.
 
-## Ideia
+1. **Escolha dos tiles.** Quanto mais perto do nível das ruas, mais estreita a
+   faixa em volta da rota:
 
-Baixar só os tiles ao longo da rota calculada, em vez da região inteira.
+   | Zoom | Distância da rota |
+   | --- | --- |
+   | 0 a 8 | 30 km |
+   | 9 a 11 | 10 km |
+   | 12 e 13 | 4 km |
+   | 14 | 2 km |
 
-1. **Escolher os tiles.** Dos zooms 0 a 8, os que cobrem a rota inteira (visão
-   geral). Dos zooms 9 a 14, os que passam a até 2 km da linha.
-2. **Baixar um a um** com `PMTiles.getZxy()`, que lê do `sudeste.pmtiles` só o
-   trecho de cada tile.
-3. **Guardar como resposta 200** no Cache API, com endereço próprio
-   (`/mapas-offline/{versao}/{z}/{x}/{y}`). O Cache API não aceita as respostas
-   206 do arquivo original, por isso a cópia é por tile.
-4. **Ler primeiro do cache.** O protocolo de `mapa-fundo.js` procura o tile
-   guardado antes de pedir à rede.
-5. **Guardar também** as bibliotecas de `maplibre/` e as fontes, que hoje só
-   entram no cache quando são usadas.
+2. **Download.** `PMTiles.getZxy()` lê do `sudeste.pmtiles` só o trecho de cada
+   tile, seis por vez, dos zooms afastados para os próximos. Dá para parar e
+   continuar depois.
+3. **Armazenamento.** Cada tile vira uma resposta 200 no cache `offgrid-mapa-v1`,
+   porque o Cache API não aceita as respostas 206 do arquivo original.
+   Bibliotecas de `maplibre/` e fontes vão junto.
+4. **Uso.** `mapa-fundo.js` lê primeiro o que está guardado, com ou sem internet.
+   Sem internet, usa o mapa guardado onde houver e o PNG no resto da área dele.
+5. **Limpeza.** Apagar um trajeto remove só os tiles que nenhum outro usa.
+   Atualizar o app não apaga nada: o nome do cache fica fora do prefixo que o
+   Service Worker limpa.
 
-## Tamanho estimado
+## Tamanho
 
-Um tile de zoom 14 tem cerca de 2,3 km de lado nesta latitude. Uma rota de 216 km
-pede em torno de 400 desses, mais os de zoom menor. O arquivo do Sudeste tem
-840 MB para 684 mil tiles, pouco mais de 1 KB em média, mas os urbanos são bem
-maiores. A expectativa é de poucos MB por rota, a confirmar medindo rotas reais.
+O trajeto Juiz de Fora → Ibitipoca (90 km) usa 251 tiles. Bibliotecas e fontes
+somam 1,7 MB, uma vez só. O espaço dos tiles ainda precisa ser medido com o
+arquivo real do Sudeste: os testes usam um mapa reduzido.
 
-## Decisões em aberto
+## Decisões
 
-- **Quando baixar:** ao calcular a rota, ou só quando a pessoa pedir (consumo de
-  dados).
-- **Quantas rotas guardar:** só a última, como a rota salva, ou várias.
-- **Troca de versão do mapa:** o `ETag` muda; os tiles guardados podem continuar
-  valendo até a rota ser recalculada.
-- **Destino dos PNG:** com o corredor pronto, os tiles PNG e o botão atual podem
-  sair.
+- **Quando baixar:** só quando a pessoa salva o trajeto, com a opção marcada.
+  Calcular uma rota não gasta dados com mapa.
+- **Troca de versão do mapa:** os tiles guardados continuam valendo. Se o esquema
+  dos dados mudar, troca-se o número no nome do cache.
 
-O `download-mapa.js` já tem fila, tentativas, cancelamento e retomada, e serve de
-base.
+## Em aberto
+
+- **Destino dos PNG:** o botão "Baixar mapa offline" do menu guarda a região da
+  primeira viagem. Pode sair quando o mapa dos trajetos estiver validado na
+  estrada.

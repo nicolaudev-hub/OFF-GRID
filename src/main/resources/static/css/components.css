@@ -228,6 +228,21 @@
     border-radius: 12px;
 }
 
+.dialogo .marcar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+.marcar input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--acao);
+}
+
 .dialogo p:empty {
     display: none;
 }
