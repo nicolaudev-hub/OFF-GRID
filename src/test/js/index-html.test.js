@@ -103,7 +103,7 @@ test('tela inicial: só a busca sobre o mapa; o resto espera a hora certa', () =
         assert.match(HTML, new RegExp('id="' + id + '"[^>]*hidden'), id);
     }
     // Mapa offline, tema e situação do GPS ficam no menu, que começa fechado.
-    const menu = HTML.slice(HTML.indexOf('<dialog'), HTML.indexOf('</dialog>'));
+    const menu = /<dialog class="menu"[\s\S]*?<\/dialog>/.exec(HTML)[0];
     assert.doesNotMatch(menu, /^<dialog[^>]*\bopen\b/);
     for (const id of ['offline-baixar', 'conexao', 'gps', 'status']) {
         assert.match(menu, new RegExp('id="' + id + '"'), id);

@@ -544,6 +544,8 @@
             alimentarInstrucoes();
         }
 
+        marcarSalvo();
+
         // Recalcular no caminho não tira a pessoa da navegação.
         const navegando = App.tela.atual === 'navegando' && rota;
         if (!navegando) irPara(rota ? 'rota' : e.destino || problema ? 'destino' : 'inicio');
@@ -659,19 +661,39 @@
         destinoEstado.textContent = 'Escolha de destino indisponível nesta página.';
     }
 
-    function escolherDestino(destino) {
-        if (!rotaDestino) return;
+    function fecharBusca(nome) {
         listaResultados.hidden = true;
         listaResultados.textContent = '';
         buscaEstado.textContent = '';
         App.tela.sugerir(false);
-        campoBusca.value = destino.nome === NOME_PONTO ? '' : destino.nome;
+        campoBusca.value = nome === NOME_PONTO ? '' : nome;
         campoBusca.blur();
+    }
+
+    function escolherDestino(destino) {
+        if (!rotaDestino) return;
+        fecharBusca(destino.nome);
         const e = rotaDestino.definirDestino(destino);
         if (e.estado === 'destino-definido') {
             pararDeSeguir();
             mostrarPonto([destino.latitude, destino.longitude], 13);
         }
+    }
+
+    // Linha das listas de busca e de trajetos: nome em destaque e detalhe.
+    function linhaDeLugar(titulo, detalhe, aoTocar) {
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.className = 'destino-resultado';
+        const nome = document.createElement('span');
+        nome.className = 'destino-resultado__nome';
+        nome.textContent = titulo;
+        const descricao = document.createElement('span');
+        descricao.className = 'destino-resultado__descricao';
+        descricao.textContent = detalhe;
+        botao.append(nome, descricao);
+        botao.addEventListener('click', aoTocar);
+        return botao;
     }
 
     function mostrarResultados(r) {
@@ -680,21 +702,12 @@
         listaResultados.textContent = '';
         r.resultados.forEach(resultado => {
             const item = document.createElement('li');
-            const botao = document.createElement('button');
-            botao.type = 'button';
-            botao.className = 'destino-resultado';
-            const nome = document.createElement('span');
-            nome.className = 'destino-resultado__nome';
-            nome.textContent = resultado.nome;
-            const descricao = document.createElement('span');
-            descricao.className = 'destino-resultado__descricao';
-            descricao.textContent = resultado.descricao;
-            botao.append(nome, descricao);
-            botao.addEventListener('click', () => escolherDestino(resultado));
-            item.appendChild(botao);
+            item.appendChild(linhaDeLugar(resultado.nome, resultado.descricao,
+                () => escolherDestino(resultado)));
             listaResultados.appendChild(item);
         });
         listaResultados.hidden = r.resultados.length === 0;
+        mostrarSalvos();
     }
 
     formBusca.addEventListener('submit', evento => {
@@ -709,8 +722,101 @@
             .finally(() => { botaoBuscar.disabled = false; });
     });
 
+    // ---- Trajetos salvos ----
+    const trajetos = window.TrajetosSalvos.criar();
+    const botaoSalvar = $('rota-salvar');
+    const secaoSalvos = $('salvos');
+    const listaSalvos = $('salvos-lista');
+    const dialogoTrajeto = $('trajeto');
+    const trajetoNome = $('trajeto-nome');
+    const trajetoEstado = $('trajeto-estado');
+    const trajetoApagar = $('trajeto-apagar');
+    let salvos = [];
+
+    function salvoAtual() {
+        const rota = rotaDoAcompanhadorDestino;
+        return rota && salvos.find(s => s.id === window.TrajetosSalvos.idDaRota(rota));
+    }
+
+    function marcarSalvo() {
+        const salvo = salvoAtual();
+        botaoSalvar.hidden = !trajetos || !rotaDoAcompanhadorDestino;
+        botaoSalvar.setAttribute('aria-pressed', String(Boolean(salvo)));
+        if (salvo) destinoNome.textContent = salvo.nome;
+    }
+
+    // Com resultados de busca na tela, a lista de salvos só atrapalharia.
+    function mostrarSalvos() {
+        secaoSalvos.hidden = !salvos.length || !listaResultados.hidden;
+    }
+
+    function atualizarSalvos() {
+        if (!trajetos) return Promise.resolve();
+        return trajetos.listar().then(lista => {
+            salvos = lista;
+            listaSalvos.textContent = '';
+            salvos.forEach(salvo => {
+                const item = document.createElement('li');
+                item.appendChild(linhaDeLugar(salvo.nome,
+                    App.util.distanciaCurta(salvo.distancia) + ', ' +
+                        App.util.tempo(salvo.duracao),
+                    () => abrirTrajeto(salvo.id)));
+                listaSalvos.appendChild(item);
+            });
+            mostrarSalvos();
+            marcarSalvo();
+        }).catch(erro => console.warn('Trajetos salvos indisponíveis:', erro));
+    }
+
+    function abrirTrajeto(id) {
+        trajetos.abrir(id).catch(() => null).then(rota => {
+            const e = rotaDestino.abrir(rota);
+            fecharBusca(e.destino ? e.destino.nome : '');
+            if (e.estado === 'pronta') mostrarRotaInteira();
+        });
+    }
+
+    botaoSalvar.addEventListener('click', () => {
+        const salvo = salvoAtual();
+        const nome = salvo ? salvo.nome : rotaDoAcompanhadorDestino.destino.nome;
+        $('trajeto-titulo').textContent = salvo ? 'Trajeto salvo' : 'Salvar trajeto';
+        $('trajeto-salvar').textContent = salvo ? 'Salvar nome' : 'Salvar';
+        trajetoNome.value = nome === NOME_PONTO ? '' : nome;
+        trajetoEstado.textContent = '';
+        trajetoApagar.hidden = !salvo;
+        dialogoTrajeto.showModal();
+    });
+    $('trajeto-cancelar').addEventListener('click', () => dialogoTrajeto.close());
+
+    // O diálogo só fecha depois de gravar: se falhar, a pessoa fica sabendo.
+    function concluirTrajeto(operacao) {
+        operacao.then(atualizarSalvos).then(() => dialogoTrajeto.close(), erro => {
+            console.error('Trajeto salvo:', erro);
+            trajetoEstado.textContent = erro && erro.name === 'QuotaExceededError'
+                ? 'Sem espaço no aparelho para guardar este trajeto.'
+                : 'Não foi possível guardar a mudança neste aparelho.';
+        });
+    }
+
+    $('trajeto-form').addEventListener('submit', evento => {
+        evento.preventDefault();
+        const salvo = salvoAtual();
+        concluirTrajeto(salvo
+            ? trajetos.renomear(salvo.id, trajetoNome.value)
+            : trajetos.salvar(rotaDoAcompanhadorDestino, trajetoNome.value));
+    });
+
+    // Apaga só o favorito: a rota continua aberta na tela.
+    trajetoApagar.addEventListener('click', () => {
+        const nome = rotaDoAcompanhadorDestino.destino.nome;
+        concluirTrajeto(trajetos.apagar(salvoAtual().id).then(() => {
+            destinoNome.textContent = nome;
+        }));
+    });
+
     // As sugestões abrem com o campo e fecham quando a pessoa volta ao mapa.
     campoBusca.addEventListener('focus', () => {
+        mostrarSalvos();
         App.tela.sugerir(true);
         campoBusca.select();
     });
@@ -863,10 +969,11 @@
     }
 
     // Sem internet, a última rota calculada continua disponível.
+    atualizarSalvos();
     if (rotaDestino) {
         const salva = rotaDestino.restaurar().rota;
         if (salva) {
-            campoBusca.value = salva.destino.nome === NOME_PONTO ? '' : salva.destino.nome;
+            fecharBusca(salva.destino.nome);
             if (estavaNavegando(salva)) iniciarNavegacao();
             else mostrarRotaInteira();
         }

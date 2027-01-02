@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const VERSAO_APP = '19';
+const VERSAO_APP = '20';
 const VERSAO_TILES = '5ca315088105b9b6';
 // Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
 // mapa offline que já baixaram.
@@ -41,6 +41,7 @@ const RECURSOS_APP = [
     './js/instrucoes.js',
     './js/rota-destino.js',
     './js/busca-destino.js',
+    './js/trajetos-salvos.js',
     './js/registro-sw.js',
     './js/download-mapa.js',
     './js/estilo-mapa.js',

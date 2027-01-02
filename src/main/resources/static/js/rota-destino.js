@@ -16,7 +16,7 @@
  * Integração:
  * const destino = RotaDestino.criar({ mapa, obterPosicao, aoMudar });
  * destino.definirDestino({ latitude, longitude, nome });
- * destino.calcular(); destino.restaurar(); destino.limpar();
+ * destino.calcular(); destino.restaurar(); destino.abrir(rota); destino.limpar();
  */
 (function (global) {
     'use strict';
@@ -138,6 +138,8 @@
         let destino = null;
         let rota = null;
         let calculando = null;
+        // Muda quando outra rota é aberta: o cálculo em andamento deixa de valer.
+        let geracao = 0;
         let linha = null;
         let marcadorDestino = null;
         let ultimoEstado = { estado: 'sem-destino', mensagem: '', destino: null, rota: null };
@@ -286,6 +288,7 @@
                 precisao: posicao.precisao
             };
             const destinoDoPedido = destino;
+            const geracaoDoPedido = geracao;
             informar('calculando', 'Calculando a rota até ' + destino.nome + '...');
 
             const controle = typeof AbortController === 'function'
@@ -306,6 +309,7 @@
                     });
                 })
                 .then(dados => {
+                    if (geracao !== geracaoDoPedido) return ultimoEstado;
                     const { rota: nova, afastamentoDestino } = validarResposta(dados);
                     // O usuário limpou ou trocou o destino durante o cálculo.
                     if (!destino) return informar('sem-destino', '');
@@ -328,7 +332,7 @@
                     desenharRota();
                     const salvou = salvar(rota);
                     let mensagem = salvou
-                        ? 'Rota salva neste aparelho: funciona sem internet.'
+                        ? 'Pronta: esta rota funciona sem internet.'
                         : 'Rota calculada, mas não pôde ser salva para uso offline.';
                     if (afastamentoDestino > AFASTAMENTO_AVISO_DESTINO_METROS) {
                         mensagem += ' A rota termina na via mais próxima, a ' +
@@ -337,6 +341,7 @@
                     return informar('pronta', mensagem, { recalculadaAgora: true });
                 })
                 .catch(erro => {
+                    if (geracao !== geracaoDoPedido) return ultimoEstado;
                     const mensagem = erro && erro.name === 'AbortError'
                         ? 'O serviço de rotas demorou demais para responder.'
                         : erro && erro.name === 'TypeError'
@@ -361,9 +366,24 @@
             marcarDestino();
             desenharRota();
             return informar('pronta',
-                'Rota salva em ' + new Date(rota.criadaEm).toLocaleString('pt-BR', {
+                'Última rota, calculada em ' + new Date(rota.criadaEm).toLocaleString('pt-BR', {
                     day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
                 }) + '.',
+                { recalculadaAgora: false });
+        }
+
+        // Troca a rota atual por uma guardada antes (trajetos salvos).
+        function abrir(guardada) {
+            if (!rotaSalvaValida(guardada)) {
+                return informar('erro', 'Este trajeto salvo não pôde ser lido.');
+            }
+            geracao++;
+            destino = normalizarDestino(guardada.destino);
+            rota = guardada;
+            marcarDestino();
+            desenharRota();
+            salvar(rota);
+            return informar('pronta', 'Trajeto salvo: funciona sem internet.',
                 { recalculadaAgora: false });
         }
 
@@ -379,6 +399,7 @@
             definirDestino: definirDestino,
             calcular: calcular,
             restaurar: restaurar,
+            abrir: abrir,
             limpar: limpar,
             destinoAtual: () => destino,
             rotaAtual: () => rota,

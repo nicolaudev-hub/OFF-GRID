@@ -346,6 +346,39 @@ test('restaurar: dado salvo corrompido ou de outro formato é ignorado', () => {
     }
 });
 
+test('abrir: trajeto salvo vira a rota atual, sem consultar o serviço', async () => {
+    const amb = criarAmbiente();
+    amb.destino.definirDestino(PORTARIA);
+    const guardada = JSON.parse(JSON.stringify((await amb.destino.calcular()).rota));
+    amb.destino.limpar();
+    const e = amb.destino.abrir(guardada);
+    assert.equal(e.estado, 'pronta');
+    assert.equal(e.recalculadaAgora, false);
+    assert.equal(amb.chamadas.length, 1, 'só o cálculo original');
+    assert.equal(amb.camadasDestino().filter(c => c.tipo === 'polyline').length, 1);
+    // Passa a ser a última rota: volta sozinha se a página recarregar.
+    assert.equal(criarAmbiente({ armazenamento: amb.armazenamento })
+        .destino.restaurar().destino.nome, 'Portaria do parque');
+    // Trajeto ilegível não apaga a rota que está na tela.
+    assert.equal(amb.destino.abrir(null).estado, 'erro');
+    assert.ok(amb.destino.rotaAtual());
+});
+
+test('abrir durante um cálculo: o resultado atrasado não troca o trajeto aberto', async () => {
+    let responder;
+    const amb = criarAmbiente();
+    amb.destino.definirDestino(PORTARIA);
+    const guardada = (await amb.destino.calcular()).rota;
+    const lento = criarAmbiente({ rede: () => new Promise(ok => { responder = ok; }) });
+    lento.destino.definirDestino(PORTARIA);
+    const calculo = lento.destino.calcular();
+    lento.destino.abrir(guardada);
+    responder(await respostaJson(OSRM_EXEMPLO));
+    await calculo;
+    assert.equal(lento.destino.rotaAtual(), guardada);
+    assert.equal(lento.destino.estadoAtual().estado, 'pronta');
+});
+
 test('limpar: remove destino, rota, camadas e a cópia salva', async () => {
     const amb = criarAmbiente();
     amb.destino.definirDestino(PORTARIA);

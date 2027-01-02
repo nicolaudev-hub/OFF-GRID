@@ -49,6 +49,7 @@
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
     <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
     <symbol id="i-marcar" viewBox="0 0 24 24"><path d="M12 21s6.5-6.2 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
     <symbol id="i-local" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle class="cheio" cx="12" cy="12" r="2.4"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/></symbol>
 </svg>
@@ -78,6 +79,10 @@
                     <svg><use href="#i-marcar"/></svg>
                     Escolher no mapa
                 </button>
+                <section id="salvos" aria-labelledby="titulo-salvos" hidden>
+                    <h2 id="titulo-salvos">Trajetos salvos</h2>
+                    <ul id="salvos-lista" class="destino-resultados"></ul>
+                </section>
             </div>
 
             <div id="dica-mapa" class="dica-mapa" role="status" hidden>
@@ -118,6 +123,10 @@
                         <span id="chegada"></span>
                     </p>
                 </div>
+                <button type="button" class="botao-icone" id="rota-salvar" aria-pressed="false"
+                        aria-label="Salvar trajeto" hidden>
+                    <svg><use href="#i-estrela"/></svg>
+                </button>
                 <button type="button" class="botao-icone" id="destino-limpar" aria-label="Limpar destino">
                     <svg><use href="#i-fechar"/></svg>
                 </button>
@@ -145,6 +154,21 @@
             aria-pressed="false">
         <svg><use href="#i-local"/></svg>
     </button>
+
+    <dialog class="dialogo" id="trajeto" aria-labelledby="trajeto-titulo">
+        <form id="trajeto-form" method="dialog">
+            <h2 id="trajeto-titulo">Salvar trajeto</h2>
+            <label for="trajeto-nome">Nome</label>
+            <input id="trajeto-nome" type="text" maxlength="60" autocomplete="off" required>
+            <p class="note">Fica neste aparelho e abre sem internet.</p>
+            <p id="trajeto-estado" class="problema" role="status"></p>
+            <div class="acoes">
+                <button type="submit" class="btn btn--principal" id="trajeto-salvar">Salvar</button>
+                <button type="button" class="btn" id="trajeto-apagar" hidden>Apagar</button>
+                <button type="button" class="btn" id="trajeto-cancelar">Cancelar</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog class="menu" id="menu" aria-labelledby="menu-titulo">
         <header class="brand">
@@ -219,6 +243,7 @@
 <script src="./js/instrucoes.js"></script>
 <script src="./js/rota-destino.js"></script>
 <script src="./js/busca-destino.js"></script>
+<script src="./js/trajetos-salvos.js"></script>
 <script src="./js/registro-sw.js"></script>
 <script src="./js/download-mapa.js"></script>
 <!-- Mapa de fundo; as bibliotecas de ./maplibre/ entram depois, sob demanda -->

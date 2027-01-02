@@ -190,6 +190,56 @@
     color: var(--text-dim);
 }
 
+/* ---------- Diálogo ---------- */
+.dialogo {
+    width: min(380px, calc(100% - 32px));
+    padding: 20px;
+    color: var(--text);
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+}
+
+.dialogo form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dialogo h2 {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.dialogo label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.dialogo input[type="text"] {
+    height: 48px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+}
+
+.dialogo p:empty {
+    display: none;
+}
+
+.dialogo .acoes {
+    margin-top: 6px;
+}
+
+.dialogo .acoes .btn {
+    flex: 1 1 auto;
+}
+
 /* ---------- Menu ---------- */
 .menu {
     width: min(360px, calc(100% - 40px));
@@ -209,7 +259,8 @@
     gap: 24px;
 }
 
-.menu::backdrop {
+.menu::backdrop,
+.dialogo::backdrop {
     background: rgba(5, 8, 15, 0.5);
 }
 
