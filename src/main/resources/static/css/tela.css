@@ -53,6 +53,7 @@
 .app[data-tela="navegando"] .busca,
 .app[data-tela="navegando"] .sugestoes,
 .app[data-tela="navegando"] #destino-limpar,
+.app[data-tela="navegando"] #rota-salvar,
 .app[data-tela="navegando"] #destino-calcular,
 .app[data-tela="navegando"] #btn-sim,
 .app[data-tela="navegando"] #destino-estado,
@@ -176,6 +177,19 @@
     overflow-wrap: anywhere;
 }
 
+#salvos {
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+
+#salvos h2 {
+    padding: 0 12px 4px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-dim);
+}
+
 /* ---------- Avisos sobre o mapa ---------- */
 .dica-mapa {
     display: flex;
@@ -295,8 +309,21 @@
     gap: 8px;
 }
 
+.cartao-rota__topo > div {
+    flex: 1;
+    min-width: 0;
+}
+
 .cartao-rota__topo .botao-icone {
     margin: -8px -8px -8px 0;
+}
+
+#rota-salvar[aria-pressed="true"] {
+    color: var(--accent);
+}
+
+#rota-salvar[aria-pressed="true"] svg {
+    fill: currentColor;
 }
 
 .cartao-rota h2 {
