@@ -132,3 +132,44 @@ test('a busca só acontece ao confirmar: novo-app.js usa o submit do formulário
     // Política do Nominatim: nada de autocompletar a cada tecla.
     assert.doesNotMatch(app, /campoBusca\.addEventListener\('(input|keyup|keydown)'/);
 });
+
+// ---- Coordenadas coladas ----
+
+const ambiente = criarAmbiente();
+const lerCoordenadas = texto => {
+    const p = ambiente.BuscaDestino.lerCoordenadas(texto);
+    return p && [Number(p.latitude.toFixed(5)), Number(p.longitude.toFixed(5))];
+};
+
+test('coordenadas: formatos que as pessoas colam', () => {
+    for (const texto of [
+        '-21.7612, -43.3496', '-21.7612 -43.3496', ' -21.7612;-43.3496 ',
+        '-21,7612, -43,3496', '-21,7612 -43,3496',
+        'geo:-21.7612,-43.3496?z=15',
+        'https://www.google.com/maps/@-21.7612,-43.3496,15z',
+        'https://maps.google.com/?q=-21.7612%2C-43.3496',
+        'https://www.google.com/maps/place/X/@-20.1,-44.2,17z/data=!3d-21.7612!4d-43.3496'
+    ]) {
+        assert.deepEqual(lerCoordenadas(texto), [-21.7612, -43.3496], texto);
+    }
+});
+
+test('coordenadas: graus, minutos e segundos, com W ou O', () => {
+    assert.deepEqual(lerCoordenadas('21°45\'40"S 43°21\'0"W'), [-21.76111, -43.35]);
+    assert.deepEqual(lerCoordenadas('21°45′40,5″S, 43°21′O'), [-21.76125, -43.35]);
+});
+
+test('coordenadas: nomes, endereços e valores impossíveis seguem para a busca', () => {
+    for (const texto of ['Juiz de Fora', 'Rua Halfeld 10', '10 20', '-21, -43', '36010-000',
+        'BR-040 km 21.5', '-95.5, -43.3', '-21.7, -190.5', '', null]) {
+        assert.equal(lerCoordenadas(texto), null, String(texto));
+    }
+});
+
+test('link sem coordenadas: explica o que fazer, sem gastar uma busca', async () => {
+    const a = criarAmbiente();
+    const r = await a.busca.buscar('https://maps.app.goo.gl/AbC123');
+    assert.equal(r.estado, 'invalida');
+    assert.match(r.mensagem, /coordenadas/);
+    assert.equal(a.chamadas.length, 0);
+});

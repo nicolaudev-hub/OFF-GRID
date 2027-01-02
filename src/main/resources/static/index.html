@@ -66,7 +66,7 @@
                 </button>
                 <label class="visualmente-oculto" for="destino-texto">Buscar destino na região Sudeste</label>
                 <input id="destino-texto" type="search" autocomplete="off" enterkeyhint="search"
-                       minlength="3" maxlength="120" required placeholder="Para onde vamos?">
+                       minlength="3" maxlength="600" required placeholder="Para onde vamos?">
                 <button class="botao-icone" type="submit" id="destino-buscar" aria-label="Buscar">
                     <svg><use href="#i-busca"/></svg>
                 </button>
@@ -77,7 +77,10 @@
                 <ul id="destino-resultados" class="destino-resultados" hidden></ul>
                 <button type="button" class="sugestao" id="destino-mapa">
                     <svg><use href="#i-marcar"/></svg>
-                    Escolher no mapa
+                    <span>
+                        Escolher no mapa
+                        <small>ou segure o dedo no lugar, a qualquer momento</small>
+                    </span>
                 </button>
                 <section id="salvos" aria-labelledby="titulo-salvos" hidden>
                     <h2 id="titulo-salvos">Trajetos salvos</h2>
@@ -131,6 +134,10 @@
                     <svg><use href="#i-fechar"/></svg>
                 </button>
             </div>
+            <p class="coordenadas" id="coordenadas">
+                <span id="coordenadas-texto"></span>
+                <button type="button" id="coordenadas-copiar">Copiar</button>
+            </p>
             <p id="destino-estado" aria-live="polite"></p>
             <p id="destino-detalhe" class="note"></p>
             <div class="mapa-trajeto" id="mapa-trajeto" hidden>
