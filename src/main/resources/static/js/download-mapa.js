@@ -1,5 +1,5 @@
 /**
- * Projeto Ibitipoca — download do mapa para uso offline
+ * OffGrid — download do mapa para uso offline
  *
  * Responsabilidades:
  * - Ler a lista de tiles e a versão em tiles/manifesto.json.

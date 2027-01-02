@@ -1,5 +1,5 @@
 /**
- * Projeto Ibitipoca — registro do Service Worker
+ * OffGrid — registro do Service Worker
  *
  * Falhas no registro nunca impedem o uso online: apenas são informadas.
  *

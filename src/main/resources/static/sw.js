@@ -1,5 +1,5 @@
 /**
- * Projeto Ibitipoca — Service Worker
+ * OffGrid — Service Worker
  *
  * Estratégias:
  * - Navegação (página): rede primeiro, com limite de tempo; sem rede,
@@ -16,7 +16,7 @@
  */
 'use strict';
 
-const VERSAO_APP = '22';
+const VERSAO_APP = '23';
 const VERSAO_TILES = '5ca315088105b9b6';
 // Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
 // mapa offline que já baixaram.
@@ -53,7 +53,6 @@ const RECURSOS_APP = [
     './js/mapa-trajeto.js',
     './js/config.js',
     './js/util.js',
-    './js/map.js',
     './js/simulation.js',
     './js/theme.js',
     './js/tela.js',

@@ -10,10 +10,8 @@
  * - download offline (download-mapa.js) e Service Worker (registro-sw.js).
  *
  * O que aparece em cada momento (busca, rota, navegação) é de tela.js.
- * Dos módulos do visual usa apenas theme.js, tela.js e simulation.js,
- * que dependem de App.dom e App.estado preenchidos aqui. app.js, gps.js e
- * route.js não são carregados: criariam outro mapa, outro GPS e usariam o
- * servidor de tiles externo definido em config.js.
+ * theme.js, tela.js e simulation.js dependem de App.dom e App.estado,
+ * preenchidos aqui.
  */
 (function () {
     'use strict';
@@ -1011,7 +1009,7 @@
         App.dom.btnToggle.focus();
     });
 
-    // ---- Controles do visual novo ----
+    // ---- Controles da tela ----
     App.tema.init();
     App.tela.init();
     App.dom.btnSim.addEventListener('click', () => {
