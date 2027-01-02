@@ -54,6 +54,7 @@
 .app[data-tela="navegando"] .sugestoes,
 .app[data-tela="navegando"] #destino-limpar,
 .app[data-tela="navegando"] #rota-salvar,
+.app[data-tela="navegando"] .mapa-trajeto,
 .app[data-tela="navegando"] #destino-calcular,
 .app[data-tela="navegando"] #btn-sim,
 .app[data-tela="navegando"] #destino-estado,
@@ -175,6 +176,15 @@
     font-size: 13px;
     color: var(--text-dim);
     overflow-wrap: anywhere;
+}
+
+.mapa-trajeto {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.4;
 }
 
 #salvos {

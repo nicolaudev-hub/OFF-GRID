@@ -29,11 +29,12 @@ function criarAmbiente(opcoes) {
     const doMapa = {};
     const estado = {
         online: opcoes.online, centro: JF, camadas: new Set(), zoomMaximo: null,
-        cargas: 0, recargas: [], estilos: [], tile: async () => ({ data: new Uint8Array(5) })
+        cargas: 0, recargas: [], estilos: [], pedidos: [], tile: async () => ({ data: new Uint8Array(5) })
     };
     const mapa = {
         on: (evento, fn) => { doMapa[evento] = fn; },
-        getCenter: () => estado.centro,
+        getCenter: () => Object.assign([...estado.centro], { lat: estado.centro[0], lng: estado.centro[1] }),
+        getZoom: () => 12,
         hasLayer: c => estado.camadas.has(c),
         removeLayer: c => estado.camadas.delete(c),
         setMaxZoom: z => { estado.zoomMaximo = z; }
@@ -63,11 +64,11 @@ function criarAmbiente(opcoes) {
             PMTiles: class {
                 getHeader() {
                     return opcoes.arquivoExiste
-                        ? Promise.resolve({ minLat: -25.32, minLon: -53.11, maxLat: -14.23, maxLon: -39.67 })
+                        ? Promise.resolve({ minLat: -25.32, minLon: -53.11, maxLat: -14.23, maxLon: -39.67, maxZoom: 14 })
                         : Promise.reject(new Error('404'));
                 }
-            },
-            Protocol: class { add() {} tile(p, c) { return estado.tile(p, c); } }
+                getZxy(...pedido) { estado.pedidos.push(pedido.slice(0, 3)); return estado.tile(); }
+            }
         }
     };
     contexto.window = contexto;
@@ -77,6 +78,7 @@ function criarAmbiente(opcoes) {
     const mudancas = [];
     const fundo = contexto.MapaFundo.criar({
         mapa: mapa,
+        guardados: opcoes.guardados || null,
         carregarBibliotecas: () => { estado.cargas++; return Promise.resolve(); },
         suportado: () => opcoes.suportado,
         estaOnline: () => estado.online,
@@ -147,7 +149,7 @@ test('fundo: aberto sem internet, tenta o vetorial quando a rede volta', async (
 test('fundo: falha de rede é percebida pelos tiles; pedido cancelado e tile vazio não contam', async () => {
     const a = criarAmbiente();
     await a.fundo.iniciar();
-    const pedir = cancelado => a.estado.protocolo({}, { signal: { aborted: cancelado } }).catch(() => {});
+    const pedir = cancelado => a.estado.protocolo({ url: 'offgrid://mapa/9/194/287' }, { signal: { aborted: cancelado } }).catch(() => {});
 
     a.estado.tile = async () => { throw new Error('abortado'); };
     await pedir(true);
@@ -156,12 +158,43 @@ test('fundo: falha de rede é percebida pelos tiles; pedido cancelado e tile vaz
     assert.equal(a.fundo.situacao().semRede, true);
     assert.equal(a.fundo.situacao().tipo, 'png');
 
-    a.estado.tile = async () => ({ data: new Uint8Array(0) });
+    a.estado.tile = async () => undefined;
     await pedir(false);
     assert.equal(a.fundo.situacao().semRede, true);
     a.estado.tile = async () => ({ data: new Uint8Array(9) });
     await pedir(false);
     assert.equal(a.fundo.situacao().tipo, 'vetorial');
+});
+
+// Trechos baixados com os trajetos: aqui, só a vizinhança de Ouro Preto.
+function guardadosEmOuroPreto() {
+    return {
+        carregar: async () => {},
+        cabecalho: () => ({ limites: [-53.11, -25.32, -39.67, -14.23], zoomMaximo: 14 }),
+        cobre: (lat, lon) => Math.abs(lat + 20.38) < 0.1 && Math.abs(lon + 43.5) < 0.1,
+        ler: async (z, x, y) => x === 1 ? new ArrayBuffer(7) : null
+    };
+}
+
+test('fundo: aberto sem internet, usa o vetorial se há trajeto baixado', async () => {
+    const a = criarAmbiente({ online: false, arquivoExiste: false, guardados: guardadosEmOuroPreto() });
+    assert.equal(await a.fundo.iniciar(), true);
+    a.mover(OURO_PRETO);
+    assert.equal(a.fundo.situacao().tipo, 'vetorial');
+    assert.equal(a.fundo.situacao().cobreCentro, true, 'sem aviso de falta de mapa');
+    // Fora do trecho baixado e dentro da região do PNG: o PNG ajuda mais.
+    a.mover(JF);
+    assert.equal(a.fundo.situacao().tipo, 'png');
+});
+
+test('fundo: tile guardado não passa pela rede; o que falta passa', async () => {
+    const a = criarAmbiente({ guardados: guardadosEmOuroPreto() });
+    await a.fundo.iniciar();
+    const pedir = url => a.estado.protocolo({ url }, { signal: { aborted: false } });
+    assert.equal((await pedir('offgrid://mapa/14/1/2')).data.byteLength, 7);
+    assert.equal(a.estado.pedidos.length, 0);
+    await pedir('offgrid://mapa/14/5/2');
+    assert.deepEqual(a.estado.pedidos, [[14, 5, 2]]);
 });
 
 // ---- Estilo e arquivos ----
@@ -170,7 +203,8 @@ test('estilo: dados e fontes do próprio app, com crédito visível', async () =
     const a = criarAmbiente();
     await a.fundo.iniciar();
     const estilo = a.estado.opcoesVetorial.style;
-    assert.equal(estilo.sources.mapa.url, 'pmtiles://https://offgrid.test/mapas/sudeste.pmtiles');
+    assert.deepEqual(Array.from(estilo.sources.mapa.tiles), ['offgrid://mapa/{z}/{x}/{y}']);
+    assert.equal(estilo.sources.mapa.maxzoom, 14);
     assert.match(estilo.glyphs, /^https:\/\/offgrid\.test\/mapa\/fontes\//);
     const ids = estilo.layers.map(c => c.id);
     assert.equal(new Set(ids).size, ids.length, 'IDs de camada repetidos');

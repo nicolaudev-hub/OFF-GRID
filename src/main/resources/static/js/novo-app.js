@@ -105,8 +105,18 @@
     const avisoSemMapa = $('aviso-sem-mapa');
     let coberturaMapa = null;
 
+    // Trechos baixados com os trajetos salvos. Sem WebGL2 o mapa vetorial não
+    // aparece neste aparelho: baixar só ocuparia espaço.
+    const mapasGuardados = window.MapaFundo.suportado()
+        ? window.MapaTrajeto.criar({
+            abrirArquivo: window.MapaFundo.abrirArquivo,
+            recursos: window.MapaFundo.recursosOffline()
+        })
+        : null;
+
     const fundo = window.MapaFundo.criar({
         mapa: mapa,
+        guardados: mapasGuardados,
         obterTema: () => document.body.classList.contains('light') ? 'claro' : 'escuro',
         aoMudar: s => {
             avisoSemMapa.hidden = s.tipo === 'nenhum' || s.cobreCentro;
@@ -496,9 +506,10 @@
             }
         }
         if (!rota.etapas.length) avisos.push('Esta rota não tem etapas de navegação.');
-        if (rotaSaiDoMapa(rota.coordenadas)) {
-            avisos.push('Sem internet, parte do caminho fica sem mapa de fundo; a linha da ' +
-                'rota e as instruções continuam.');
+        // Trajeto salvo: quem diz se o mapa está no aparelho é mostrarMapaTrajeto.
+        if (!salvoAtual() && rotaSaiDoMapa(rota.coordenadas)) {
+            avisos.push('Sem internet, parte do caminho fica sem mapa de fundo.' +
+                (trajetos && mapasGuardados ? ' Para levar o mapa, salve o trajeto na estrela.' : ''));
         }
         return avisos.join(' ');
     }
@@ -743,6 +754,89 @@
         botaoSalvar.hidden = !trajetos || !rotaDoAcompanhadorDestino;
         botaoSalvar.setAttribute('aria-pressed', String(Boolean(salvo)));
         if (salvo) destinoNome.textContent = salvo.nome;
+        mostrarMapaTrajeto();
+        atualizarDetalheRota();
+    }
+
+    // ---- Mapa do caminho de cada trajeto salvo ----
+    const linhaMapa = $('mapa-trajeto');
+    const mapaEstado = $('mapa-trajeto-estado');
+    const mapaAcao = $('mapa-trajeto-acao');
+    const baixando = new Map(); // id do trajeto -> { controle, percentual }
+    let falhaMapa = null; // { id, texto } do último download que não terminou
+
+    function mostrarMapaTrajeto() {
+        const salvo = salvoAtual();
+        linhaMapa.hidden = !salvo || !mapasGuardados;
+        if (linhaMapa.hidden) return;
+        const atual = baixando.get(salvo.id);
+        if (atual) {
+            mapaEstado.textContent = 'Baixando o mapa do caminho: ' + atual.percentual + '%';
+            mapaAcao.textContent = 'Parar';
+            mapaAcao.hidden = false;
+            return;
+        }
+        const s = mapasGuardados.situacao(rotaDoAcompanhadorDestino.coordenadas);
+        const completo = s.guardados === s.total;
+        mapaAcao.hidden = completo;
+        mapaAcao.textContent = s.guardados ? 'Continuar' : 'Baixar';
+        mapaEstado.textContent = completo
+            ? 'Mapa do caminho baixado.'
+            : falhaMapa && falhaMapa.id === salvo.id
+                ? falhaMapa.texto
+                : s.guardados
+                    ? 'Mapa do caminho: ' + percentual(s) + '% baixado.'
+                    : 'O mapa do caminho não está neste aparelho.';
+    }
+
+    // Nunca arredonda para 100 antes de terminar.
+    function percentual(s) {
+        return Math.floor(s.guardados / s.total * 100);
+    }
+
+    function baixarMapaTrajeto(salvo, rota) {
+        const atual = { controle: new AbortController(), percentual: 0 };
+        baixando.set(salvo.id, atual);
+        falhaMapa = null;
+        mostrarMapaTrajeto();
+        return mapasGuardados.baixar(rota.coordenadas, {
+            sinal: atual.controle.signal,
+            aoProgresso: p => {
+                if (percentual(p) === atual.percentual) return;
+                atual.percentual = percentual(p);
+                mostrarMapaTrajeto();
+            }
+        }).then(r => {
+            baixando.delete(salvo.id);
+            if (r.estado === 'espaco') {
+                falhaMapa = { id: salvo.id, texto: 'Faltou espaço no aparelho para o mapa do caminho.' };
+            } else if (r.estado === 'parcial') {
+                falhaMapa = { id: salvo.id, texto: 'O download do mapa parou em ' +
+                    percentual(r) + '%. Confira a internet.' };
+            }
+            return trajetos.atualizar(salvo.id, { comMapa: r.estado === 'completo' })
+                .catch(() => null) // apagado durante o download
+                .then(atualizarSalvos);
+        });
+    }
+
+    mapaAcao.addEventListener('click', () => {
+        const salvo = salvoAtual();
+        const atual = baixando.get(salvo.id);
+        if (atual) atual.controle.abort();
+        else baixarMapaTrajeto(salvo, rotaDoAcompanhadorDestino);
+    });
+
+    // Só os trechos que nenhum outro trajeto usa.
+    async function apagarTrajeto(id) {
+        const rota = await trajetos.abrir(id);
+        const atual = baixando.get(id);
+        if (atual) atual.controle.abort();
+        await trajetos.apagar(id);
+        if (!rota || !mapasGuardados) return;
+        const outras = await Promise.all((await trajetos.listar()).map(s => trajetos.abrir(s.id)));
+        await mapasGuardados.remover(rota.coordenadas,
+            outras.filter(Boolean).map(r => r.coordenadas));
     }
 
     // Com resultados de busca na tela, a lista de salvos só atrapalharia.
@@ -759,7 +853,7 @@
                 const item = document.createElement('li');
                 item.appendChild(linhaDeLugar(salvo.nome,
                     App.util.distanciaCurta(salvo.distancia) + ', ' +
-                        App.util.tempo(salvo.duracao),
+                        App.util.tempo(salvo.duracao) + (salvo.comMapa ? ', com mapa' : ''),
                     () => abrirTrajeto(salvo.id)));
                 listaSalvos.appendChild(item);
             });
@@ -784,6 +878,7 @@
         trajetoNome.value = nome === NOME_PONTO ? '' : nome;
         trajetoEstado.textContent = '';
         trajetoApagar.hidden = !salvo;
+        $('trajeto-com-mapa-linha').hidden = Boolean(salvo) || !mapasGuardados;
         dialogoTrajeto.showModal();
     });
     $('trajeto-cancelar').addEventListener('click', () => dialogoTrajeto.close());
@@ -802,14 +897,21 @@
         evento.preventDefault();
         const salvo = salvoAtual();
         concluirTrajeto(salvo
-            ? trajetos.renomear(salvo.id, trajetoNome.value)
-            : trajetos.salvar(rotaDoAcompanhadorDestino, trajetoNome.value));
+            ? trajetos.atualizar(salvo.id, { nome: trajetoNome.value })
+            : salvarTrajeto(rotaDoAcompanhadorDestino));
     });
+
+    function salvarTrajeto(rota) {
+        return trajetos.salvar(rota, trajetoNome.value).then(salvo => {
+            // Segue sozinho, com o progresso no cartão; o diálogo já pode fechar.
+            if (mapasGuardados && $('trajeto-com-mapa').checked) baixarMapaTrajeto(salvo, rota);
+        });
+    }
 
     // Apaga só o favorito: a rota continua aberta na tela.
     trajetoApagar.addEventListener('click', () => {
         const nome = rotaDoAcompanhadorDestino.destino.nome;
-        concluirTrajeto(trajetos.apagar(salvoAtual().id).then(() => {
+        concluirTrajeto(apagarTrajeto(salvoAtual().id).then(() => {
             destinoNome.textContent = nome;
         }));
     });
@@ -969,7 +1071,7 @@
     }
 
     // Sem internet, a última rota calculada continua disponível.
-    atualizarSalvos();
+    Promise.resolve(mapasGuardados && mapasGuardados.carregar()).then(atualizarSalvos);
     if (rotaDestino) {
         const salva = rotaDestino.restaurar().rota;
         if (salva) {

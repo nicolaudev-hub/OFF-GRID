@@ -4,7 +4,8 @@
  * Estratégias:
  * - Navegação (página): rede primeiro, com limite de tempo; sem rede,
  *   usa a cópia guardada do index.html.
- * - Demais recursos do app (Leaflet, JS, rota, manifesto): cache primeiro.
+ * - Demais recursos do app (Leaflet, JS, manifesto): cache primeiro; as
+ *   bibliotecas do mapa têm uma segunda cópia, baixada com os trajetos.
  * - Tiles (./tiles/{z}/{x}/{y}.png): cache primeiro, em cache separado.
  *   Tile ausente sem conexão responde 504; o Leaflet trata como falha
  *   daquele tile e continua desenhando os demais.
@@ -15,13 +16,16 @@
  */
 'use strict';
 
-const VERSAO_APP = '20';
+const VERSAO_APP = '21';
 const VERSAO_TILES = '5ca315088105b9b6';
 // Nome antigo de propósito: trocar o prefixo faria os aparelhos perderem o
 // mapa offline que já baixaram.
 const PREFIXO_CACHE = 'ibitipoca-';
 const CACHE_APP = PREFIXO_CACHE + 'app-v' + VERSAO_APP + '-' + VERSAO_TILES;
 const CACHE_TILES = PREFIXO_CACHE + 'tiles-' + VERSAO_TILES;
+// Mapas dos trajetos salvos (js/mapa-trajeto.js). Sem o prefixo acima: a
+// atualização do app não pode apagar o que a pessoa baixou.
+const CACHE_MAPA = 'offgrid-mapa-v1';
 const TEMPO_LIMITE_REDE_MS = 4000;
 
 const RECURSOS_APP = [
@@ -46,6 +50,7 @@ const RECURSOS_APP = [
     './js/download-mapa.js',
     './js/estilo-mapa.js',
     './js/mapa-fundo.js',
+    './js/mapa-trajeto.js',
     './js/config.js',
     './js/util.js',
     './js/map.js',
@@ -106,9 +111,25 @@ self.addEventListener('fetch', evento => {
     } else if (url.pathname.startsWith(BASE + 'tiles/') && url.pathname.endsWith('.png')) {
         evento.respondWith(tile(evento));
     } else {
-        evento.respondWith(cachePrimeiro(evento, CACHE_APP));
+        evento.respondWith(recursoDoApp(evento));
     }
 });
+
+// Bibliotecas e fontes do mapa não entram no pré-cache: são 1,7 MB que só
+// servem a quem usa o mapa vetorial. Depois de uma atualização do app, a cópia
+// baixada com os trajetos cobre a falta de rede, ou uma rede lenta demais.
+function recursoDoApp(evento) {
+    return caches.open(CACHE_MAPA)
+        .then(cache => cache.match(evento.request))
+        .then(reserva => {
+            const atual = cachePrimeiro(evento, CACHE_APP);
+            if (!reserva) return atual;
+            return Promise.race([
+                atual.then(r => r.ok ? r : reserva, () => reserva),
+                new Promise(ok => setTimeout(ok, TEMPO_LIMITE_REDE_MS, reserva))
+            ]);
+        });
+}
 
 function guardar(evento, nomeCache, chave, resposta) {
     evento.waitUntil(

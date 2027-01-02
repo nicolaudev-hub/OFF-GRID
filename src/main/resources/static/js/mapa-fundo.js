@@ -4,15 +4,17 @@
  * Dois fundos, um de cada vez, sempre por baixo do Leaflet (GPS, rota e
  * toques continuam iguais):
  * - vetorial: todo o Sudeste, lido aos pedaços de ./mapas/sudeste.pmtiles e
- *   desenhado pelo MapLibre. Precisa de internet;
+ *   desenhado pelo MapLibre. Precisa de internet, menos nos trechos baixados
+ *   com os trajetos salvos (mapa-trajeto.js);
  * - PNG: só a região da primeira viagem, mas pode ser baixado para uso
  *   offline (download-mapa.js).
  *
  * O PNG aparece primeiro e é a reserva: fica no lugar se o vetorial não puder
- * ser usado, e volta quando falta internet dentro da área que ele cobre.
+ * ser usado, e volta quando falta internet dentro da área que ele cobre, a não
+ * ser que o vetorial daquele ponto esteja guardado.
  *
  * Integração:
- * const fundo = MapaFundo.criar({ mapa, obterTema, aoMudar });
+ * const fundo = MapaFundo.criar({ mapa, guardados, obterTema, aoMudar });
  * fundo.definirPng(camadaLeaflet, coberturaLatLngBounds);
  * fundo.iniciar();      // tenta o vetorial, sem bloquear o resto do app
  * fundo.aplicarTema();
@@ -48,8 +50,17 @@
     }
 
     // Carregadas só quando há chance de usar: não atrasam o GPS nem a rota.
+    // O mapa e o download de um trajeto podem pedir ao mesmo tempo.
+    let bibliotecas = null;
     function carregarBibliotecas() {
-        if (global.L.maplibreGL && global.pmtiles) return Promise.resolve();
+        bibliotecas = bibliotecas || buscarBibliotecas().catch(erro => {
+            bibliotecas = null; // permite tentar de novo
+            throw erro;
+        });
+        return bibliotecas;
+    }
+
+    function buscarBibliotecas() {
         const estilo = global.document.createElement('link');
         estilo.rel = 'stylesheet';
         estilo.href = BASE_BIBLIOTECAS + 'maplibre-gl.css';
@@ -58,6 +69,26 @@
             carregarScript(BASE_BIBLIOTECAS + 'maplibre-gl.js'),
             carregarScript(BASE_BIBLIOTECAS + 'pmtiles.js')
         ]).then(() => carregarScript(BASE_BIBLIOTECAS + 'leaflet-maplibre-gl.js'));
+    }
+
+    // Uma só instância: o leitor guarda em memória o índice do arquivo.
+    let arquivoAberto = null;
+    function leitor() {
+        arquivoAberto = arquivoAberto || new global.pmtiles.PMTiles(absoluta(URL_MAPA));
+        return arquivoAberto;
+    }
+
+    function abrirArquivo() {
+        return carregarBibliotecas().then(leitor);
+    }
+
+    // O que precisa estar no aparelho para desenhar o mapa sem internet.
+    function recursosOffline() {
+        const fontes = ['noto-regular', 'noto-medium'].flatMap(nome =>
+            INTERVALOS_FONTE.map(intervalo => BASE_FONTES + nome + '/' + intervalo + '.pbf'));
+        return ['maplibre-gl.css', 'maplibre-gl.js', 'pmtiles.js', 'leaflet-maplibre-gl.js']
+            .map(arquivo => BASE_BIBLIOTECAS + arquivo)
+            .concat(fontes, BASE_FONTES + 'vazio.pbf');
     }
 
     function suportaWebGL2() {
@@ -85,6 +116,7 @@
             suportado: suportaWebGL2,
             estaOnline: () => !global.navigator || global.navigator.onLine !== false,
             obterTema: () => 'escuro',
+            guardados: null, // MapaTrajeto: trechos disponíveis sem internet
             aoMudar: function () {}
         }, opcoes);
         const mapa = config.mapa;
@@ -93,6 +125,7 @@
         let coberturaPng = null;
         let vetorial = null;
         let coberturaVetorial = null;
+        let cabecalho = null;
         let iniciando = null;
         let falhouRede = false;
         let tipoAtual = 'nenhum';
@@ -105,13 +138,19 @@
             return Boolean(cobertura) && cobertura.contains(mapa.getCenter());
         }
 
+        function centroGuardado() {
+            if (!config.guardados) return false;
+            const centro = mapa.getCenter();
+            return config.guardados.cobre(centro.lat, centro.lng, mapa.getZoom());
+        }
+
+        function cobreCentro() {
+            if (tipoAtual !== 'vetorial') return centroEm(coberturaPng);
+            return semRede() ? centroGuardado() : centroEm(coberturaVetorial);
+        }
+
         function situacao() {
-            return {
-                tipo: tipoAtual,
-                semRede: semRede(),
-                cobreCentro: centroEm(tipoAtual === 'vetorial' && !semRede()
-                    ? coberturaVetorial : coberturaPng)
-            };
+            return { tipo: tipoAtual, semRede: semRede(), cobreCentro: cobreCentro() };
         }
 
         function mostrarVetorial(visivel) {
@@ -125,7 +164,8 @@
             if (!vetorial) return png ? 'png' : 'nenhum';
             // Sem internet e fora da área do PNG, o que já foi desenhado do
             // vetorial ainda ajuda mais do que um fundo vazio.
-            return png && semRede() && centroEm(coberturaPng) ? 'png' : 'vetorial';
+            return png && semRede() && centroEm(coberturaPng) && !centroGuardado()
+                ? 'png' : 'vetorial';
         }
 
         function atualizar() {
@@ -158,33 +198,57 @@
         function estilo() {
             return global.EstiloMapa.criar({
                 tema: config.obterTema(),
-                urlMapa: 'pmtiles://' + absoluta(URL_MAPA),
+                fonte: {
+                    tiles: ['offgrid://mapa/{z}/{x}/{y}'],
+                    maxzoom: cabecalho.zoomMaximo,
+                    bounds: cabecalho.limites
+                },
                 urlFontes: absoluta(BASE_FONTES)
             });
         }
 
-        function criarVetorial() {
-            const arquivo = new global.pmtiles.PMTiles(absoluta(URL_MAPA));
-            // Lê só o começo do arquivo: confirma que existe e o que cobre.
-            return arquivo.getHeader().then(cabecalho => {
-                const protocolo = new global.pmtiles.Protocol();
-                protocolo.add(arquivo);
-                global.maplibregl.addProtocol('pmtiles', (pedido, controle) =>
-                    protocolo.tile(pedido, controle).then(resposta => {
-                        // Tile vazio (fora do mapa) não passou pela rede.
-                        if (resposta && resposta.data && resposta.data.byteLength) {
-                            registrarRede(false);
-                        }
-                        return resposta;
-                    }, erro => {
-                        // Pedido abandonado ao mover o mapa não é falha de rede.
-                        const cancelado = controle && controle.signal.aborted;
-                        if (!cancelado) registrarRede(true);
-                        throw erro;
-                    }));
+        // Primeiro o que está guardado: mais rápido, e não gasta dados.
+        async function lerTile(arquivo, pedido, controle) {
+            const [z, x, y] = pedido.url.split('/').slice(-3).map(Number);
+            const guardado = config.guardados && await config.guardados.ler(z, x, y);
+            if (guardado) return { data: guardado };
+            try {
+                const tile = await arquivo.getZxy(z, x, y, controle.signal);
+                // Tile vazio (fora do mapa) não passou pela rede.
+                if (!tile) return { data: new Uint8Array() };
+                registrarRede(false);
+                return { data: tile.data };
+            } catch (erro) {
+                // Pedido abandonado ao mover o mapa não é falha de rede.
+                if (!controle.signal.aborted) registrarRede(true);
+                throw erro;
+            }
+        }
 
-                const cobertura = global.L.latLngBounds(
-                    [cabecalho.minLat, cabecalho.minLon], [cabecalho.maxLat, cabecalho.maxLon]);
+        // Confirma que o arquivo existe e o que cobre. Sem rede, vale o que foi
+        // anotado ao baixar um trajeto.
+        function lerCabecalho(arquivo) {
+            const anotado = config.guardados && config.guardados.cabecalho();
+            if (anotado && !config.estaOnline()) return Promise.resolve(anotado);
+            return arquivo.getHeader().then(c => ({
+                limites: [c.minLon, c.minLat, c.maxLon, c.maxLat],
+                zoomMaximo: c.maxZoom
+            })).catch(erro => {
+                if (!anotado) throw erro;
+                falhouRede = true;
+                return anotado;
+            });
+        }
+
+        function criarVetorial() {
+            const arquivo = leitor();
+            return lerCabecalho(arquivo).then(lido => {
+                cabecalho = lido;
+                global.maplibregl.addProtocol('offgrid', (pedido, controle) =>
+                    lerTile(arquivo, pedido, controle));
+
+                const [oeste, sul, leste, norte] = cabecalho.limites;
+                const cobertura = global.L.latLngBounds([sul, oeste], [norte, leste]);
                 const camada = global.L.maplibreGL({
                     style: estilo(),
                     attributionControl: { customAttribution: ATRIBUICAO },
@@ -210,12 +274,16 @@
 
         // Pode ser chamada de novo: tenta outra vez se ainda não deu certo.
         function iniciar() {
-            if (vetorial || iniciando || !config.estaOnline() || !config.suportado()) {
+            if (vetorial || iniciando || !config.suportado()) {
                 return iniciando || Promise.resolve(false);
             }
-            iniciando = config.carregarBibliotecas()
-                .then(criarVetorial)
-                .then(() => true)
+            const { guardados } = config;
+            iniciando = Promise.resolve(guardados && guardados.carregar())
+                .then(() => {
+                    // Sem internet, só vale a pena com algum trecho guardado.
+                    if (!config.estaOnline() && !(guardados && guardados.cabecalho())) return false;
+                    return config.carregarBibliotecas().then(criarVetorial).then(() => true);
+                })
                 .catch(erro => {
                     // Continua no PNG; a volta da conexão tenta de novo.
                     console.warn('Mapa vetorial indisponível:', erro);
@@ -250,5 +318,11 @@
         };
     }
 
-    global.MapaFundo = Object.freeze({ criar: criar, urlFonte: urlFonte });
+    global.MapaFundo = Object.freeze({
+        criar: criar,
+        urlFonte: urlFonte,
+        abrirArquivo: abrirArquivo,
+        recursosOffline: recursosOffline,
+        suportado: suportaWebGL2
+    });
 })(window);

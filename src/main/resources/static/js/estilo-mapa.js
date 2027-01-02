@@ -105,7 +105,8 @@
     }
 
     /**
-     * opcoes: { tema: 'claro' | 'escuro', urlMapa, urlFontes }
+     * opcoes: { tema: 'claro' | 'escuro', fonte, urlFontes }
+     * fonte: de onde vêm os tiles ({ tiles, maxzoom, bounds } do MapLibre).
      * urlFontes termina em barra e aponta para a pasta das fontes.
      */
     function criar(opcoes) {
@@ -113,7 +114,7 @@
         return {
             version: 8,
             glyphs: opcoes.urlFontes + '{fontstack}/{range}.pbf',
-            sources: { mapa: { type: 'vector', url: opcoes.urlMapa } },
+            sources: { mapa: Object.assign({ type: 'vector' }, opcoes.fonte) },
             layers: [].concat(
                 { id: 'fundo', type: 'background', paint: { 'background-color': c.fundo } },
                 area('urbano', 'landuse', c.urbano,
