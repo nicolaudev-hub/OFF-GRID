@@ -90,6 +90,15 @@
         }, filtro ? { filter: filtro } : {}, extras);
     }
 
+    // Capital de estado ou do país. Os nomes cobrem cidades sem essa marca no
+    // OpenStreetMap; a classe "city" evita vilas e bairros homônimos.
+    const E_CAPITAL = ['all',
+        ['==', ['get', 'class'], 'city'],
+        ['any',
+            ['match', ['to-number', ['get', 'capital'], 0], [2, 3, 4], true, false],
+            ['match', ['coalesce', ['get', 'name'], ''],
+                ['Belo Horizonte', 'Rio de Janeiro', 'São Paulo', 'Vitória'], true, false]]];
+
     function textoLugar(c, id, classes, zoom, zoomMaximo, tamanhos, extras) {
         return Object.assign({
             id: id, type: 'symbol', source: 'mapa', 'source-layer': 'place',
@@ -185,7 +194,12 @@
                     { paint: { 'text-color': c.textoFraco, 'text-halo-color': c.halo, 'text-halo-width': 1.4 } }),
                 textoLugar(c, 'nome-vila', ['village'], 9.5, 16, [[9, 11], [14, 15]]),
                 textoLugar(c, 'nome-cidade-pequena', ['town'], 7, 15, [[7, 11], [13, 17]]),
-                textoLugar(c, 'nome-cidade', ['city'], 3, 15, [[4, 12], [8, 15], [13, 22]])
+                textoLugar(c, 'nome-cidade', ['city'], 3, 15, [[4, 12], [8, 15], [13, 22]],
+                    { filter: ['all', filtroClasses(['city']), ['!', E_CAPITAL]] }),
+                // Por último: a camada de cima escolhe lugar primeiro. Sem isto,
+                // Vila Velha tomava o lugar de Vitória.
+                textoLugar(c, 'nome-capital', ['city'], 3, 15, [[4, 13.5], [8, 17], [13, 23]],
+                    { filter: E_CAPITAL })
             )
         };
     }
