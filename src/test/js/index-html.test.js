@@ -168,6 +168,10 @@ test('rota calculada: um só enquadramento, com a margem dos cartões', () => {
     assert.match(APP, /animate: false \}, App\.tela\.margens\(\)/);
 });
 
+test('segurar o dedo no mapa marca o destino, menos durante a navegação', () => {
+    assert.match(APP, /mapa\.on\('contextmenu', evento => \{\s*if \(App\.tela\.atual !== 'navegando'\) marcarNoMapa/);
+});
+
 // theme.js com navegador mínimo: aparelho claro ou escuro e escolha salva.
 function criarTema(aparelhoClaro, salvo) {
     const guardado = new Map(salvo ? [['tema', salvo]] : []);

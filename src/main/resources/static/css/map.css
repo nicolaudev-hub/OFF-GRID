@@ -18,6 +18,10 @@
     height: 100%;
     background: transparent;
     z-index: 1;
+    /* Segurar o dedo marca um destino; sem isto o iPhone abre o menu dele. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 /* ---------- Overrides do Leaflet (seguem o tema) ---------- */

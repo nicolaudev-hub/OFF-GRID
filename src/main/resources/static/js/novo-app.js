@@ -489,7 +489,7 @@
     const destinoNome = $('destino-nome');
     const rotaResumo = $('rota-resumo');
     const rotaIniciar = $('rota-iniciar');
-    const NOME_PONTO = 'Ponto escolhido no mapa';
+    const NOME_PONTO = 'Ponto marcado';
 
     // Só o que muda a decisão de quem vai sair: se a rota ainda serve daqui
     // e o que se perde sem internet. Distância e tempo estão no resumo.
@@ -527,6 +527,7 @@
             .includes(e.estado);
         destinoNome.textContent = e.destino ? e.destino.nome : 'Destino não marcado';
         destinoCalcular.hidden = !e.destino;
+        mostrarCoordenadas(e.destino);
         destinoEstado.classList.toggle('problema', problema);
         destinoEstado.textContent = e.mensagem;
         destinoDetalhe.textContent = e.rota
@@ -571,6 +572,25 @@
             }
         }
     }
+
+    // Para conferir o ponto e mandar para alguém. Cinco casas: cerca de 1 m.
+    const coordenadas = $('coordenadas');
+    const coordenadasTexto = $('coordenadas-texto');
+    const coordenadasCopiar = $('coordenadas-copiar');
+
+    function mostrarCoordenadas(destino) {
+        coordenadas.hidden = !destino;
+        coordenadasCopiar.textContent = 'Copiar';
+        coordenadasCopiar.hidden = !navigator.clipboard; // só existe em HTTPS
+        coordenadasTexto.textContent = destino
+            ? destino.latitude.toFixed(5) + ', ' + destino.longitude.toFixed(5) : '';
+    }
+
+    coordenadasCopiar.addEventListener('click', () => {
+        navigator.clipboard.writeText(coordenadasTexto.textContent).then(
+            () => { coordenadasCopiar.textContent = 'Copiado'; },
+            () => { coordenadasCopiar.textContent = 'Não foi possível copiar'; });
+    });
 
     function pararDeSeguir() {
         if (navegacaoGPS) navegacaoGPS.pararDeSeguir();
@@ -724,6 +744,12 @@
     formBusca.addEventListener('submit', evento => {
         evento.preventDefault();
         if (!buscaDestino) return;
+        // Coordenadas não precisam de busca: funcionam sem internet.
+        const ponto = window.BuscaDestino.lerCoordenadas(campoBusca.value);
+        if (ponto) {
+            escolherDestino(Object.assign({ nome: NOME_PONTO }, ponto));
+            return;
+        }
         botaoBuscar.disabled = true;
         buscaEstado.classList.remove('problema');
         buscaEstado.textContent = 'Buscando...';
@@ -951,13 +977,19 @@
 
     mapa.on('click', evento => {
         if (!escolhendoNoMapa) return;
-        definirModoMapa(false);
-        escolherDestino({
-            latitude: evento.latlng.lat,
-            longitude: evento.latlng.lng,
-            nome: NOME_PONTO
-        });
+        marcarNoMapa(evento.latlng);
     });
+
+    // Dedo parado no mapa, ou botão direito do mouse. Navegando não vale: um
+    // toque demorado no suporte trocaria o destino no meio da viagem.
+    mapa.on('contextmenu', evento => {
+        if (App.tela.atual !== 'navegando') marcarNoMapa(evento.latlng);
+    });
+
+    function marcarNoMapa(latlng) {
+        definirModoMapa(false);
+        escolherDestino({ latitude: latlng.lat, longitude: latlng.lng, nome: NOME_PONTO });
+    }
 
     destinoCalcular.addEventListener('click', () => {
         if (rotaDestino) rotaDestino.calcular();
