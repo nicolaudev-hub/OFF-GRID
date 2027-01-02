@@ -215,6 +215,21 @@ test('estilo: dados e fontes do próprio app, com crédito visível', async () =
     assert.equal(a.estado.estilos.length, 1);
 });
 
+test('estilo: capitais escolhem lugar no mapa antes das outras cidades', async () => {
+    const a = criarAmbiente();
+    await a.fundo.iniciar();
+    const camadas = a.estado.opcoesVetorial.style.layers;
+    // O MapLibre posiciona os nomes da última camada para a primeira.
+    assert.equal(camadas.at(-1).id, 'nome-capital');
+    const capital = JSON.stringify(camadas.at(-1).filter);
+    for (const nome of ['Belo Horizonte', 'Rio de Janeiro', 'São Paulo', 'Vitória']) {
+        assert.ok(capital.includes(nome), nome);
+    }
+    // Nenhuma cidade aparece nas duas camadas.
+    const cidade = JSON.stringify(camadas.find(c => c.id === 'nome-cidade').filter);
+    assert.ok(cidade.includes('["!",' + capital + ']'));
+});
+
 test('fontes: todo intervalo pedido existe; os não usados recebem a fonte vazia', () => {
     const { contexto } = criarAmbiente();
     const base = 'https://offgrid.test/mapa/fontes/noto-regular/';
