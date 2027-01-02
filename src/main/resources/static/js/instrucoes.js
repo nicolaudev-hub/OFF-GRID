@@ -1,5 +1,5 @@
 /**
- * Projeto Ibitipoca — instruções de navegação passo a passo
+ * OffGrid — instruções de navegação passo a passo
  *
  * Responsabilidades:
  * - Relacionar as manobras do OSRM (tipo, modificador, via, localização)

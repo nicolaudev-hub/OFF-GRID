@@ -1,5 +1,5 @@
 /**
- * Projeto Ibitipoca — módulo de navegação GPS
+ * OffGrid — módulo de navegação GPS
  *
  * Responsabilidades:
  * - Acompanhar a localização com watchPosition().

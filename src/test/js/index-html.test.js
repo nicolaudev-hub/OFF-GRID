@@ -38,13 +38,10 @@ test('index.html: todos os scripts e estilos existem em static/', () => {
 });
 
 test('index.html: sem tiles de localhost:8081 nem recursos externos obrigatórios', () => {
-    // config.js (do visual novo) ainda define App.CONFIG.tiles com
-    // localhost:8081, mas só App.mapa.criar() o lia — e ele não é chamado.
-    for (const s of scripts.filter(s => s.startsWith('js/') && s !== 'js/config.js')) {
+    for (const s of scripts.filter(s => s.startsWith('js/'))) {
         assert.doesNotMatch(ler(s), /localhost:8081/, s);
     }
     assert.doesNotMatch(HTML, /localhost:8081/);
-    assert.doesNotMatch(APP, /CONFIG\.tiles|App\.mapa\.criar/);
     assert.doesNotMatch(HTML, /(?:src|href)="https?:/);
     assert.match(APP, /'\.\/tiles\/manifesto\.json'/);
     assert.match(APP, /'\.\/tiles\/\{z\}\/\{x\}\/\{y\}\.png'/);
@@ -53,14 +50,22 @@ test('index.html: sem tiles de localhost:8081 nem recursos externos obrigatório
 test('novo-app.js: um único mapa e nenhum watchPosition próprio', () => {
     assert.equal((APP.match(/L\.map\(/g) || []).length, 1);
     assert.doesNotMatch(APP, /\.(watchPosition|getCurrentPosition)\(/);
-    assert.doesNotMatch(APP, /App\.mapa\.criar|App\.gps|App\.rota\.carregar/);
     assert.match(APP, /NavegacaoGPS\.iniciar\(/);
-    // Os módulos do visual novo carregados também não abrem GPS nem mapa.
-    for (const s of scripts.filter(s => /js\/(config|util|map|simulation|theme|tela)\.js/.test(s))) {
-        const codigo = ler(s);
-        assert.doesNotMatch(codigo, /\.watchPosition\(/, s);
-        if (s !== 'js/map.js') assert.doesNotMatch(codigo, /L\.map\(/, s);
+    // Nenhum outro módulo carregado abre um segundo GPS ou mapa.
+    for (const s of scripts.filter(s => s.startsWith('js/') && s !== 'js/novo-app.js')) {
+        assert.doesNotMatch(ler(s), /L\.map\(/, s);
+        if (s !== 'js/navegacao.js') assert.doesNotMatch(ler(s), /\.watchPosition\(/, s);
     }
+});
+
+test('estilos: toda cor ou medida usada existe, e nenhuma sobra', () => {
+    const css = [...HTML.matchAll(/href="\.\/(css\/[^"]+)"/g)].map(m => ler(m[1])).join('\n');
+    const js = scripts.filter(s => s.startsWith('js/')).map(ler).join('\n');
+    const definidas = new Set([...css.matchAll(/^\s+(--[\w-]+):/gm)].map(m => m[1]));
+    const usadas = new Set([...css.matchAll(/var\((--[\w-]+)/g), ...js.matchAll(/["'](--[\w-]+)["']/g)]
+        .map(m => m[1]));
+    assert.deepEqual([...usadas].filter(v => !definidas.has(v)), [], 'usadas sem definição');
+    assert.deepEqual([...definidas].filter(v => !usadas.has(v)), [], 'definidas sem uso');
 });
 
 test('novo-app.js: não dispara eventos artificiais do Leaflet', () => {

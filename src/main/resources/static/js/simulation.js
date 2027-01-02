@@ -21,7 +21,9 @@ App.sim = {
             radius: 7,
             color: "#fff",
             weight: 2,
-            fillColor: App.mapa.corRota(),
+            fillColor: getComputedStyle(document.body)
+                .getPropertyValue("--simulacao")
+                .trim(),
             fillOpacity: 1,
         }).addTo(App.estado.mapa);
 
